@@ -2,6 +2,7 @@
 
 import { StudyMaterial } from '@/data/materials';
 import { useSound } from '@/hooks/useSound';
+import { BookIcon, LightbulbIcon } from './icons';
 
 interface LibraryModalProps {
     isOpen: boolean;
@@ -40,7 +41,7 @@ export default function LibraryModal({ isOpen, onClose, material, onPracticeHara
                 {/* Header */}
                 <div className="bg-amber-800 p-4 flex justify-between items-center text-amber-50">
                     <h2 className="text-xl font-bold flex items-center gap-2">
-                        <span>📖</span> Kitab Al-Kalam
+                        <BookIcon className="w-6 h-6" /> Kitab Al-Kalam
                     </h2>
                     <button
                         onClick={() => {
@@ -58,8 +59,9 @@ export default function LibraryModal({ isOpen, onClose, material, onPracticeHara
                     <h3 className="text-3xl font-bold text-amber-900 mb-6 font-sans border-b-2 border-amber-200 pb-3">{material.title}</h3>
 
                     {material.description && (
-                        <p className="text-amber-800 italic mb-8 bg-amber-100 p-4 rounded-lg border-l-4 border-amber-600">
-                            💡 {renderRichText(material.description)}
+                        <p className="text-amber-800 italic mb-8 bg-amber-100 p-4 rounded-lg border-l-4 border-amber-600 flex items-start gap-2">
+                            <LightbulbIcon className="w-5 h-5 mt-0.5 shrink-0 text-amber-600" />
+                            <span>{renderRichText(material.description)}</span>
                         </p>
                     )}
 

@@ -5,6 +5,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useSound } from '@/hooks/useSound';
 import { harakatQuestions } from '@/data/questions_harakat';
 import { useRouter } from 'next/navigation';
+import { CheckIcon, CrossIcon, LightbulbIcon } from './icons';
 
 interface Props {
     chapterId: number;
@@ -176,12 +177,12 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
                 {/* Show Correct Answer on Failure */}
                 {showAnswer && (
                     <div className="w-full bg-amber-900/30 border border-amber-500/50 rounded-xl p-4">
-                        <p className="text-amber-400 text-sm mb-2">Jawaban yang benar:</p>
+                        <p className="text-amber-400 text-sm mb-2 flex items-center gap-1.5"><LightbulbIcon className="w-4 h-4" /> Jawaban yang benar:</p>
                         <p className="text-2xl md:text-3xl font-arabic text-white" dir="rtl">
                             {currentQuestion.correctAnswer}
                         </p>
                         {currentQuestion.explanation && (
-                            <p className="text-slate-400 text-sm mt-2">💡 {currentQuestion.explanation}</p>
+                            <p className="text-slate-400 text-sm mt-2 flex items-start gap-1.5"><LightbulbIcon className="w-4 h-4 mt-0.5 shrink-0" /> <span>{currentQuestion.explanation}</span></p>
                         )}
                     </div>
                 )}
@@ -189,10 +190,10 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
                 {/* Feedback Messages */}
                 <div className="min-h-[2rem] text-lg font-medium">
                     {feedback === 'correct' && (
-                        <span className="text-green-400 font-bold text-xl">✅ Maa Shaa Allah! Benar!</span>
+                        <span className="text-green-400 font-bold text-xl flex items-center gap-2"><CheckIcon className="w-6 h-6" /> Maa Shaa Allah! Benar!</span>
                     )}
                     {feedback === 'incorrect' && (
-                        <span className="text-red-400 font-bold text-xl">❌ Kurang tepat. Perhatikan harakat!</span>
+                        <span className="text-red-400 font-bold text-xl flex items-center gap-2"><CrossIcon className="w-6 h-6" /> Kurang tepat. Perhatikan harakat!</span>
                     )}
                 </div>
 
@@ -204,7 +205,7 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
                             disabled={!userInput.trim()}
                             className="px-8 py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-slate-600 disabled:cursor-not-allowed rounded-xl font-bold text-lg transition-colors shadow-lg"
                         >
-                            Periksa ➜
+                            Periksa
                         </button>
                     )}
                     {feedback === 'incorrect' && (
@@ -212,7 +213,7 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
                             onClick={handleRetry}
                             className="px-8 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold text-lg transition-colors shadow-lg"
                         >
-                            Coba Lagi 🔄
+                            Coba Lagi
                         </button>
                     )}
                 </div>

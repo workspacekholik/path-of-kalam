@@ -5,6 +5,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useSound } from '@/hooks/useSound';
 import { harakatQuestions } from '@/data/questions_harakat';
 import { useRouter } from 'next/navigation';
+import { SwordIcon } from './icons';
 
 interface Props {
     chapterId: number;
@@ -211,7 +212,7 @@ export default function HarakatBattleArena({ chapterId, enemyName, onComplete }:
                 <div className="min-h-[4rem] flex flex-col items-center justify-center w-full">
                     {feedback === 'correct' && (
                         <div className="text-green-400 font-bold text-xl sm:text-2xl animate-bounce">
-                            CRITICAL HIT! -25 HP 🎯
+                            CRITICAL HIT! -25 HP
                         </div>
                     )}
                     {feedback === 'incorrect' && (
@@ -241,7 +242,7 @@ export default function HarakatBattleArena({ chapterId, enemyName, onComplete }:
                         disabled={!userInput.trim()}
                         className="px-8 py-3 bg-red-600 hover:bg-red-500 active:scale-95 disabled:bg-slate-600 disabled:cursor-not-allowed rounded-full font-bold text-xl shadow-lg shadow-red-900/50 hover:scale-105 transition-all"
                     >
-                        SERANG! ⚔️
+                        <span className="flex items-center gap-2">SERANG! <SwordIcon className="w-5 h-5" /></span>
                     </button>
                 )}
             </div>

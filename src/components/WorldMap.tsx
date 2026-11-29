@@ -13,6 +13,7 @@ import InventoryModal from './InventoryModal';
 import SettingsModal from './SettingsModal';
 import DialogueSystem from './story/DialogueSystem';
 import HarakatArena from './HarakatArena';
+import { SwordIcon, LockIcon, CheckIcon, CoinIcon, BagIcon, TrophyIcon, SlidersIcon, BookIcon, ScrollIcon, HourglassIcon, MapIcon } from './icons';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -62,6 +63,8 @@ export default function WorldMap() {
     const [showGrind, setShowGrind] = useState(false);
     // Harakat typing practice overlay (opened from a Kitab, chapters 12-14)
     const [harakatPracticeChapter, setHarakatPracticeChapter] = useState<number | null>(null);
+    // Locked-kitab notice (replaces the native alert())
+    const [lockedKitabNotice, setLockedKitabNotice] = useState<number | null>(null);
 
     const handleOpenLibrary = (chapterId: number) => {
         const material = getMaterialByChapter(chapterId);
@@ -69,8 +72,8 @@ export default function WorldMap() {
             sound.playClick();
             // Check if player has unlocked this Kitab
             if (!hasKitab(chapterId)) {
-                // Show hint - Kitab is locked
-                alert(`🔒 Kitab ini terkunci!\n\nPetunjuk: Kitab Chapter ${chapterId} dapat diperoleh dari pertempuran di Chapter ${chapterId - 1} dengan peluang 20%.`);
+                // Show hint - Kitab is locked (proper dialog instead of alert())
+                setLockedKitabNotice(chapterId);
                 return;
             }
             setSelectedMaterial(material);
@@ -89,9 +92,9 @@ export default function WorldMap() {
         return (
             <div className="min-h-dvh flex items-center justify-center"
                 style={{ background: 'linear-gradient(to bottom, #F5E6C8, #E8D4A8)' }}>
-                <div className="flex flex-col items-center gap-3 animate-pulse">
-                    <span className="text-5xl">🗺️</span>
-                    <p className="text-amber-800 font-bold text-lg">Memuat Peta...</p>
+                <div className="flex flex-col items-center gap-3 animate-pulse text-amber-800">
+                    <MapIcon className="w-12 h-12" />
+                    <p className="font-bold text-lg">Memuat Peta...</p>
                 </div>
             </div>
         );
@@ -104,13 +107,8 @@ export default function WorldMap() {
                 background: 'linear-gradient(to bottom, #F5E6C8, #E8D4A8)',
             }}
         >
-            {/* Animated Background Elements */}
-            <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0">
-                <div className="absolute top-10 left-10 text-4xl opacity-20 animate-float" style={{ animationDuration: '10s' }}>☁️</div>
-                <div className="absolute top-40 right-10 text-6xl opacity-10 animate-float" style={{ animationDuration: '15s' }}>🕌</div>
-                <div className="absolute bottom-20 left-20 text-5xl opacity-10 animate-float" style={{ animationDuration: '12s' }}>🌴</div>
-                <div className="absolute top-1/2 right-1/4 text-4xl opacity-10 animate-pulse-fast" style={{ animationDuration: '4s' }}>✨</div>
-            </div>
+            {/* Subtle geometric pattern background */}
+            <div className="absolute inset-0 bg-[url('/patterns/pattern.png')] bg-repeat opacity-[0.07] pointer-events-none z-0"></div>
 
             {/* Premium Fixed Header Bar */}
             {/* Premium Fixed Header Bar */}
@@ -178,7 +176,7 @@ export default function WorldMap() {
                             }}
                             className="flex items-center gap-1.5 bg-black/40 hover:bg-black/60 px-2 sm:px-3 py-1 rounded-full border border-amber-700/50 transition-colors group cursor-pointer"
                         >
-                            <span className="text-base sm:text-lg">💰</span>
+                            <span className="text-amber-400"><CoinIcon className="w-5 h-5" /></span>
                             <span className="font-bold font-outfit text-yellow-500 text-xs sm:text-sm">{playerStats.gold}</span>
                         </div>
 
@@ -190,10 +188,10 @@ export default function WorldMap() {
                                 sound.playClick();
                                 setIsInventoryOpen(true);
                             }}
-                            className="w-10 h-10 bg-amber-800 hover:bg-amber-700 rounded-full border border-amber-600 shadow-md flex items-center justify-center transition-all hover:scale-105"
+                            className="w-10 h-10 bg-amber-800 hover:bg-amber-700 rounded-full border border-amber-600 shadow-md flex items-center justify-center transition-all hover:scale-105 text-amber-100"
                             title="Inventory"
                         >
-                            <span className="text-xl">🎒</span>
+                            <BagIcon className="w-5 h-5" />
                         </button>
 
                         {/* Achievements */}
@@ -202,10 +200,10 @@ export default function WorldMap() {
                                 sound.playClick();
                                 router.push('/achievements');
                             }}
-                            className="w-10 h-10 bg-yellow-600 hover:bg-yellow-500 rounded-full border border-yellow-400 shadow-md flex items-center justify-center transition-all hover:scale-105"
+                            className="w-10 h-10 bg-yellow-600 hover:bg-yellow-500 rounded-full border border-yellow-400 shadow-md flex items-center justify-center transition-all hover:scale-105 text-yellow-100"
                             title="Achievements"
                         >
-                            <span className="text-xl">🏆</span>
+                            <TrophyIcon className="w-5 h-5" />
                         </button>
 
                         {/* Settings */}
@@ -214,10 +212,10 @@ export default function WorldMap() {
                                 sound.playClick();
                                 setIsSettingsOpen(true);
                             }}
-                            className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-full border border-gray-500 shadow-md flex items-center justify-center transition-all hover:scale-105"
+                            className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-full border border-gray-500 shadow-md flex items-center justify-center transition-all hover:scale-105 text-gray-200"
                             title="Settings"
                         >
-                            <span className="text-xl text-gray-300">⚙️</span>
+                            <SlidersIcon className="w-5 h-5" />
                         </button>
                     </div>
                 </div>
@@ -273,7 +271,7 @@ export default function WorldMap() {
                 <div className="mb-12 relative z-10">
                     <div className="flex justify-center mb-8">
                         <div className="bg-amber-100/90 backdrop-blur-md px-6 py-2 rounded-full border-2 border-amber-300 shadow-lg flex items-center gap-2">
-                            <span className="text-2xl">📜</span>
+                            <span className="text-amber-700"><ScrollIcon className="w-6 h-6" /></span>
                             <h2 className="text-xl font-bold text-amber-900 font-sans">Phase 1: Sorof</h2>
                         </div>
                     </div>
@@ -325,7 +323,7 @@ export default function WorldMap() {
                 <div className="mb-8 relative z-10">
                     <div className="flex justify-center mb-8 mt-12">
                         <div className="bg-amber-100/90 backdrop-blur-md px-6 py-2 rounded-full border-2 border-amber-300 shadow-lg flex items-center gap-2">
-                            <span className="text-2xl">📖</span>
+                            <span className="text-amber-700"><BookIcon className="w-6 h-6" /></span>
                             <h2 className="text-xl font-bold text-amber-900 font-sans">Phase 2: Nahwu</h2>
                         </div>
                     </div>
@@ -450,6 +448,25 @@ export default function WorldMap() {
             {/* Settings Modal */}
             <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
 
+            {/* Locked-kitab notice (replaces the native alert()) */}
+            {lockedKitabNotice !== null && (
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setLockedKitabNotice(null)}>
+                    <div className="bg-[#FFFBF0] rounded-2xl w-full max-w-sm p-6 text-center shadow-2xl border-4 border-amber-800" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-center mb-3 text-amber-700"><LockIcon className="w-10 h-10" /></div>
+                        <h3 className="text-xl font-bold text-amber-900 mb-2">Kitab Ini Terkunci</h3>
+                        <p className="text-sm text-gray-600 mb-4">
+                            Kitab Chapter {lockedKitabNotice} dapat diperoleh dari pertempuran di Chapter {lockedKitabNotice - 1} dengan peluang 20%.
+                        </p>
+                        <button
+                            onClick={() => setLockedKitabNotice(null)}
+                            className="bg-amber-800 text-amber-50 px-6 py-2 rounded-lg font-bold hover:bg-amber-900 transition-colors shadow-lg active:scale-95"
+                        >
+                            Mengerti
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* Grind guidance (locked chapter tapped) */}
             {showGrind && (
                 <DialogueSystem step={GRIND_DIALOGUE_STEP} onComplete={() => setShowGrind(false)} />
@@ -489,7 +506,9 @@ function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, in
             <div className={`relative z-20 w-16 h-16 rounded-full flex items-center justify-center border-4 shadow-xl transition-transform hover:scale-110 cursor-pointer
                 ${isUnlocked ? (isCompleted ? 'bg-green-500 border-white' : 'bg-amber-500 border-white animate-pulse') : 'bg-gray-400 border-gray-600'}
             `} onClick={isUnlocked ? onSelect : onLockedTap}>
-                <div className="text-2xl">{isCompleted ? '✅' : isUnlocked ? '⚔️' : '🔒'}</div>
+                <div className="text-white flex items-center justify-center">
+                    {isCompleted ? <CheckIcon className="w-7 h-7" /> : isUnlocked ? <SwordIcon className="w-7 h-7" /> : <LockIcon className="w-6 h-6" />}
+                </div>
             </div>
 
             {/* The Card */}
@@ -503,9 +522,9 @@ function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, in
                     </div>
                     {isUnlocked && (
                         <div className="flex gap-1">
-                            <button onClick={onSelect} className="bg-amber-500 text-white p-2 rounded-lg hover:bg-amber-600 shadow-sm" title="Battle">⚔️</button>
+                            <button onClick={onSelect} className="bg-amber-500 text-white p-2 rounded-lg hover:bg-amber-600 shadow-sm flex items-center justify-center" title="Battle"><SwordIcon className="w-5 h-5" /></button>
                             {hasMaterial && (
-                                <button onClick={(e) => { e.stopPropagation(); onOpenLibrary(); }} className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 shadow-sm" title="Kitab">📖</button>
+                                <button onClick={(e) => { e.stopPropagation(); onOpenLibrary(); }} className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 shadow-sm flex items-center justify-center" title="Kitab"><BookIcon className="w-5 h-5" /></button>
                             )}
                         </div>
                     )}
@@ -518,7 +537,7 @@ function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, in
                     </div>
                 ) : (
                     <div className="mt-2 p-2 bg-gray-100 rounded-lg border border-gray-300 flex items-center gap-2">
-                        <span className="text-xl">🔒</span>
+                        <span className="text-gray-500"><LockIcon className="w-4 h-4" /></span>
                         <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">
                             Terbuka pada Level {chapter.requiredLevel}
                         </span>
@@ -556,7 +575,7 @@ function BossNode({ boss, isUnlocked, isCompleted, onSelect, isGatekeeper, isFin
                     {/* Cooldown Overlay */}
                     {isCooldown && (
                         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
-                            <span className="text-3xl mb-2">⏳</span>
+                            <span className="text-red-400 mb-2"><HourglassIcon className="w-8 h-8" /></span>
                             <span className="font-bold text-red-500 text-lg">SEDANG REHAT</span>
                             <span className="font-mono text-2xl font-bold text-white tracking-wider">{formatTime(cooldownRemaining!)}</span>
                         </div>
@@ -576,7 +595,7 @@ function BossNode({ boss, isUnlocked, isCompleted, onSelect, isGatekeeper, isFin
                             </div>
                         ) : (
                             <div className="bg-black/50 p-2 rounded-lg border border-gray-600 backdrop-blur-sm">
-                                <p className="text-sm font-bold text-gray-300">🔒 TERKUNCI</p>
+                                <p className="text-sm font-bold text-gray-300 flex items-center justify-center gap-2"><LockIcon className="w-4 h-4" /> TERKUNCI</p>
                                 <p className="text-xs text-gray-400">Selesaikan Chapter {boss.requiredChapterId}</p>
                             </div>
                         )}

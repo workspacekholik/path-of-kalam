@@ -8,6 +8,7 @@ import { useGameStore } from '@/store/gameStore';
 import { getMonsterById } from '@/data/monsters';
 import { getBossById } from '@/data/bosses';
 import { Question } from '@/data/types';
+import { SwordIcon, FlameIcon, CheckIcon, CrossIcon, TrophyIcon, BookIcon, ExitIcon } from './icons';
 
 // ============================================================
 // GUNDUL MODE: Strip all harakat marks from Arabic text
@@ -49,6 +50,7 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
     const router = useRouter();
     const sound = useSound();
     const hasPlayedBattleStart = useRef(false);
+    const [confirmSurrender, setConfirmSurrender] = useState(false); // Two-step surrender (no native confirm())
     const prevCombo = useRef(0);
     const { playerName, playerGender, playerStats, updateStats, unlockAchievement } = useGameStore();
 
@@ -252,8 +254,8 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                         {/* Combo Counter */}
                         {combo > 0 && (
                             <div className="w-16 flex flex-col items-center">
-                                <span className="text-2xl font-black text-orange-500 drop-shadow-md animate-pulse">
-                                    🔥{combo}x
+                                <span className="flex items-center gap-1 text-2xl font-black text-orange-500 drop-shadow-md animate-pulse">
+                                    <FlameIcon className="w-6 h-6" />{combo}x
                                 </span>
                             </div>
                         )}
@@ -309,10 +311,6 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                 <div className="w-full max-w-lg mx-auto h-full px-4">
                     <div className={`relative w-full h-full rounded-2xl flex items-center justify-between px-4 sm:px-12 overflow-hidden backdrop-blur-sm ${theme.arenaBox}`}>
 
-                        {/* Background Clouds */}
-                        <div className="absolute top-4 left-10 text-white opacity-40 animate-float" style={{ animationDuration: '6s' }}>☁️</div>
-                        <div className="absolute top-10 right-20 text-white opacity-30 animate-float" style={{ animationDuration: '8s' }}>☁️</div>
-
                         {/* Player Avatar */}
                         <div className="relative text-center shrink-0">
                             <div className={`transition-transform duration-300 ${isAnswerRevealed && selectedAnswer === currentQuestion.correctAnswer ? 'animate-bounce' : 'animate-float'}`}>
@@ -328,26 +326,32 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
 
                         {/* VS Center */}
                         <div className="flex flex-col items-center gap-1 z-10">
-                            <span className="text-3xl sm:text-5xl font-bold text-amber-600 drop-shadow-md animate-pulse">⚔️</span>
+                            <span className="text-amber-600 drop-shadow-md animate-pulse"><SwordIcon className="w-9 h-9 sm:w-12 sm:h-12" /></span>
 
-                            {/* Surrender Button */}
+                            {/* Surrender Button (tap twice: arm, then confirm) */}
                             <button
                                 onClick={() => {
-                                    if (confirm('Yakin ingin kabur? Progress battle ini akan hilang.')) {
+                                    if (confirmSurrender) {
                                         sound.playClick();
                                         if (onComplete) {
                                             onComplete(false);
                                         } else {
                                             router.push('/map');
                                         }
+                                    } else {
+                                        setConfirmSurrender(true);
+                                        setTimeout(() => setConfirmSurrender(false), 3000);
                                     }
                                 }}
                                 className="group relative mt-2 flex flex-col items-center justify-center transition-transform hover:scale-105 active:scale-95"
                                 title="Kabur"
                             >
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-b from-red-500 to-red-700 border-2 border-amber-300 shadow-[0_4px_0_rgb(153,27,27)] group-hover:shadow-[0_2px_0_rgb(153,27,27)] group-hover:translate-y-[2px] transition-all flex items-center justify-center z-10">
-                                    <span className="text-lg filter drop-shadow-md">🏳️</span>
+                                <div className={`w-10 h-10 rounded-full bg-gradient-to-b from-red-500 to-red-700 border-2 border-amber-300 shadow-[0_4px_0_rgb(153,27,27)] group-hover:shadow-[0_2px_0_rgb(153,27,27)] group-hover:translate-y-[2px] transition-all flex items-center justify-center z-10 text-white ${confirmSurrender ? 'animate-pulse' : ''}`}>
+                                    <ExitIcon className="w-5 h-5" />
                                 </div>
+                                {confirmSurrender && (
+                                    <span className="text-[10px] font-bold text-red-700 bg-white/80 px-1.5 py-0.5 rounded-full mt-1">Yakin kabur?</span>
+                                )}
                             </button>
                         </div>
 
@@ -398,7 +402,7 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                                     ? 'bg-amber-100 border-amber-400 text-amber-700'
                                     : 'bg-blue-100 border-blue-400 text-blue-700'
                             }`}>
-                                {isGundulMode ? '📖 Baca Gundul' : '🔤 Transliterasi'}
+                                {isGundulMode ? 'Baca Gundul' : 'Transliterasi'}
                             </span>
                         </div>
                     </div>
@@ -453,7 +457,11 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                             {/* Explanation Toast */}
                             <div className={`rounded-xl px-4 py-3 text-sm flex items-start gap-3 border shadow-sm ${selectedAnswer === currentQuestion.correctAnswer ? 'bg-green-50 border-green-200 text-green-900' : 'bg-red-50 border-red-200 text-red-900'
                                 }`}>
-                                <span className="text-xl mt-0.5">{selectedAnswer === currentQuestion.correctAnswer ? '✨' : '💡'}</span>
+                                <span className="mt-0.5 shrink-0">
+                                    {selectedAnswer === currentQuestion.correctAnswer
+                                        ? <CheckIcon className="w-5 h-5 text-green-600" />
+                                        : <BookIcon className="w-5 h-5 text-red-600" />}
+                                </span>
                                 <div className="flex-1">
                                     <p className="font-medium leading-snug">{currentQuestion.explanation}</p>
                                     {/* Show correct answer when student answered wrong */}
@@ -461,14 +469,14 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                                         <p className={`mt-1 font-bold ${
                                             isGundulMode ? 'font-arabic text-lg text-right' : 'text-sm'
                                         }`} dir={isGundulMode ? 'rtl' : 'ltr'}>
-                                            ✅ {isGundulMode && currentQuestion.optionsAr
+                                            <span className="inline-flex items-center gap-1"><CheckIcon className="w-4 h-4 inline" /> {isGundulMode && currentQuestion.optionsAr
                                                 ? stripHarakat(
                                                     currentQuestion.optionsAr[
                                                         currentQuestion.options!.indexOf(currentQuestion.correctAnswer)
                                                     ] || currentQuestion.correctAnswer
                                                 )
                                                 : stripLatinHint(currentQuestion.correctAnswer)
-                                            }
+                                            }</span>
                                         </p>
                                     )}
                                 </div>
@@ -481,7 +489,7 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                                     battleResult === 'win' ? 'bg-green-600 text-white animate-bounce shadow-green-200' : 'bg-red-600 text-white shadow-red-200'
                                     }`}
                             >
-                                {battleResult === 'ongoing' ? 'Lanjut ➡️' : battleResult === 'win' ? '🎉 Ambil Hadiah!' : '💀 Coba Lagi'}
+                                {battleResult === 'ongoing' ? 'Lanjut' : battleResult === 'win' ? 'Ambil Hadiah!' : 'Coba Lagi'}
                             </button>
                         </div>
                     </div>
@@ -494,7 +502,9 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] p-4 animate-fade-in backdrop-blur-sm">
                         <div className={`w-full max-w-sm rounded-3xl p-6 text-center border-4 shadow-2xl ${battleResult === 'win' ? 'border-green-400 bg-gradient-to-br from-green-50 to-green-100' : 'border-red-400 bg-gradient-to-br from-red-50 to-red-100'
                             }`}>
-                            <div className="text-7xl mb-4 animate-bounce">{battleResult === 'win' ? '🏆' : '💔'}</div>
+                            <div className={`mx-auto mb-4 w-20 h-20 rounded-full flex items-center justify-center border-4 animate-bounce ${battleResult === 'win' ? 'bg-green-500 border-green-300 text-white' : 'bg-red-500 border-red-300 text-white'}`}>
+                                {battleResult === 'win' ? <TrophyIcon className="w-10 h-10" /> : <CrossIcon className="w-10 h-10" />}
+                            </div>
                             <h2 className={`text-4xl font-black mb-1 ${battleResult === 'win' ? 'text-green-700' : 'text-red-700'}`}>
                                 {battleResult === 'win' ? 'Kemenangan!' : 'Kekalahan...'}
                             </h2>
@@ -505,7 +515,7 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                             </p>
                             {battleResult === 'win' && kitabDropped !== null && (
                                 <div className="bg-gradient-to-r from-amber-400 to-yellow-500 text-amber-900 px-4 py-3 rounded-xl mb-4 border-2 border-amber-600 shadow-lg animate-pulse">
-                                    <div className="text-2xl mb-1">📖✨</div>
+                                    <div className="flex justify-center mb-1"><BookIcon className="w-7 h-7" /></div>
                                     <p className="font-bold">Kitab Chapter {kitabDropped} Didapatkan!</p>
                                     <p className="text-xs opacity-80">Buka di Library untuk mempelajari materinya</p>
                                 </div>

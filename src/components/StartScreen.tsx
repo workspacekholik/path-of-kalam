@@ -5,6 +5,7 @@ import { useGameStore, Gender } from '@/store/gameStore';
 import { useSound } from '@/hooks/useSound';
 import { useRouter } from 'next/navigation';
 import SettingsModal from './SettingsModal';
+import { SlidersIcon, BookIcon } from './icons';
 
 export default function StartScreen() {
     const [name, setName] = useState('');
@@ -57,14 +58,16 @@ export default function StartScreen() {
                     sound.playClick();
                     setIsSettingsOpen(true);
                 }}
-                className="absolute top-4 right-4 bg-white/20 hover:bg-white/30 p-2 rounded-full backdrop-blur-sm transition-colors text-2xl shadow-lg"
+                className="absolute top-4 right-4 bg-white/20 hover:bg-white/30 p-2.5 rounded-full backdrop-blur-sm transition-colors shadow-lg text-amber-100 flex items-center justify-center"
                 title="Pengaturan"
             >
-                ⚙️
+                <SlidersIcon className="w-6 h-6" />
             </button>
             {/* Logo/Title */}
             <div className="text-center mb-8">
-                <div className="text-6xl mb-4 animate-bounce">📖✨</div>
+                <div className="mx-auto mb-4 w-20 h-20 rounded-full bg-amber-500/20 border-2 border-amber-300/60 flex items-center justify-center text-amber-200">
+                    <BookIcon className="w-10 h-10" />
+                </div>
                 <h1 className="text-4xl font-bold text-amber-100 mb-2" style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
                     The Path of Kalam
                 </h1>
@@ -197,7 +200,7 @@ export default function StartScreen() {
                                     disabled={!name.trim()}
                                     className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white font-bold py-3 rounded-xl transition-colors active:scale-95 mb-3"
                                 >
-                                    🧪 MODE PENGUJIAN
+                                    MODE PENGUJIAN
                                 </button>
                                 <p className="text-xs text-gray-500 text-center mb-3">Mode Pengujian: Buka semua chapter untuk review</p>
                             </>
