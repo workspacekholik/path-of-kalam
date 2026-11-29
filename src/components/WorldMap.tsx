@@ -112,13 +112,13 @@ export default function WorldMap() {
 
             {/* Sticky Header Bar — stays on top while scrolling (fixed broke
                 on some mobile browsers, letting map content slide over it) */}
-            <div className="sticky top-0 left-0 w-full z-50 px-4 py-3 pointer-events-none"
+            <div className="sticky top-0 left-0 w-full z-50 px-2 sm:px-4 py-3 pointer-events-none"
                 style={{
                     paddingTop: 'max(0.75rem, var(--safe-top))',
-                    paddingLeft: 'max(1.5rem, var(--safe-left))',
-                    paddingRight: 'max(1.5rem, var(--safe-right))'
+                    paddingLeft: 'max(0.5rem, var(--safe-left))',
+                    paddingRight: 'max(0.5rem, var(--safe-right))'
                 }}>
-                <div className="w-full max-w-5xl mx-auto bg-amber-950/90 backdrop-blur-md text-amber-50 rounded-2xl px-3 py-2 shadow-2xl border border-amber-700/50 flex items-center justify-between gap-1 sm:gap-4 pointer-events-auto">
+                <div className="w-full max-w-5xl mx-auto bg-amber-950/90 backdrop-blur-md text-amber-50 rounded-2xl px-2 sm:px-3 py-2 shadow-2xl border border-amber-700/50 flex flex-wrap items-center justify-between gap-x-2 gap-y-2 pointer-events-auto">
                     {/* LEFT: Stats & Level */}
                     <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {/* Level Badge */}
@@ -166,8 +166,9 @@ export default function WorldMap() {
                         خريطة التعلم
                     </h1>
 
-                    {/* RIGHT: Actions & Currency */}
-                    <div className="flex items-center gap-2 sm:gap-3">
+                    {/* RIGHT: Actions & Currency — ml-auto keeps it right-aligned
+                        when the header wraps to two rows on narrow phones */}
+                    <div className="flex items-center gap-2 sm:gap-3 ml-auto">
                         {/* Gold Pill */}
                         <div
                             onClick={() => {
@@ -188,7 +189,7 @@ export default function WorldMap() {
                                 sound.playClick();
                                 setIsInventoryOpen(true);
                             }}
-                            className="w-10 h-10 bg-amber-800 hover:bg-amber-700 rounded-full border border-amber-600 shadow-md flex items-center justify-center transition-all hover:scale-105 text-amber-100"
+                            className="w-9 h-9 sm:w-10 sm:h-10 bg-amber-800 hover:bg-amber-700 rounded-full border border-amber-600 shadow-md flex items-center justify-center transition-all hover:scale-105 text-amber-100"
                             title="Inventory"
                         >
                             <BagIcon className="w-5 h-5" />
@@ -200,7 +201,7 @@ export default function WorldMap() {
                                 sound.playClick();
                                 router.push('/achievements');
                             }}
-                            className="w-10 h-10 bg-yellow-600 hover:bg-yellow-500 rounded-full border border-yellow-400 shadow-md flex items-center justify-center transition-all hover:scale-105 text-yellow-100"
+                            className="w-9 h-9 sm:w-10 sm:h-10 bg-yellow-600 hover:bg-yellow-500 rounded-full border border-yellow-400 shadow-md flex items-center justify-center transition-all hover:scale-105 text-yellow-100"
                             title="Achievements"
                         >
                             <TrophyIcon className="w-5 h-5" />
@@ -212,7 +213,7 @@ export default function WorldMap() {
                                 sound.playClick();
                                 setIsSettingsOpen(true);
                             }}
-                            className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-full border border-gray-500 shadow-md flex items-center justify-center transition-all hover:scale-105 text-gray-200"
+                            className="w-9 h-9 sm:w-10 sm:h-10 bg-gray-700 hover:bg-gray-600 rounded-full border border-gray-500 shadow-md flex items-center justify-center transition-all hover:scale-105 text-gray-200"
                             title="Settings"
                         >
                             <SlidersIcon className="w-5 h-5" />
@@ -513,13 +514,13 @@ function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, in
             <div className={`flex-1 bg-white/90 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-amber-200 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-2xl
                 ${isUnlocked ? 'opacity-100' : 'opacity-60 grayscale'}
             `}>
-                <div className="flex justify-between items-start mb-2">
-                    <div>
-                        <h3 className="font-bold text-lg text-amber-900 font-sans">{chapter.name}</h3>
-                        <p className="text-xl font-arabic text-amber-700 font-bold" dir="rtl">{chapter.nameAr}</p>
+                <div className="flex justify-between items-start gap-2 mb-2">
+                    <div className="min-w-0 flex-1">
+                        <h3 className="font-bold text-lg text-amber-900 font-sans leading-snug">{chapter.name}</h3>
+                        <p className="text-lg sm:text-xl font-arabic text-amber-700 font-bold leading-relaxed" dir="rtl">{chapter.nameAr}</p>
                     </div>
                     {isUnlocked && (
-                        <div className="flex gap-1">
+                        <div className="flex gap-1 shrink-0">
                             <button onClick={onSelect} className="bg-amber-500 text-white p-2 rounded-lg hover:bg-amber-600 shadow-sm flex items-center justify-center" title="Battle"><SwordIcon className="w-5 h-5" /></button>
                             {hasMaterial && (
                                 <button onClick={(e) => { e.stopPropagation(); onOpenLibrary(); }} className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 shadow-sm flex items-center justify-center" title="Kitab"><BookIcon className="w-5 h-5" /></button>
@@ -570,17 +571,9 @@ function BossNode({ boss, isUnlocked, isCompleted, onSelect, isGatekeeper, isFin
         <div id={`boss-${boss.id}`} className="relative z-20 w-full md:w-[60%] animate-float">
             <Link href={isUnlocked && !isCooldown ? `/boss/${boss.id}` : '#'} onClick={isUnlocked && !isCooldown ? onSelect : undefined}>
                 <div className={`relative bg-gradient-to-br from-red-900 to-red-800 rounded-2xl p-1 border-4 ${isUnlocked ? 'border-red-500 shadow-[0_0_30px_rgba(220,38,38,0.5)]' : 'border-gray-600 opacity-80 grayscale'} overflow-hidden group ${isCooldown ? 'cursor-not-allowed opacity-90' : ''}`}>
-                    {/* Cooldown Overlay */}
-                    {isCooldown && (
-                        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
-                            <span className="text-red-400 mb-2"><HourglassIcon className="w-8 h-8" /></span>
-                            <span className="font-bold text-red-500 text-lg">SEDANG REHAT</span>
-                            <span className="font-mono text-2xl font-bold text-white tracking-wider">{formatTime(cooldownRemaining!)}</span>
-                        </div>
-                    )}
                     <div className="bg-black/40 absolute inset-0 z-0"></div>
                     <div className="relative z-10 p-6 flex flex-col items-center text-center text-white">
-                        <div className="w-24 h-24 rounded-full border-4 border-red-400 overflow-hidden mb-4 bg-white shadow-lg group-hover:scale-110 transition-transform duration-500">
+                        <div className={`w-24 h-24 rounded-full border-4 border-red-400 overflow-hidden mb-4 bg-white shadow-lg group-hover:scale-110 transition-transform duration-500 ${isCooldown ? 'grayscale opacity-70' : ''}`}>
                             <img src={boss.image} alt={boss.name} className="w-full h-full object-cover" />
                         </div>
                         <h3 className="text-2xl font-bold text-red-100 mb-1 font-sans">{boss.name}</h3>
@@ -598,7 +591,14 @@ function BossNode({ boss, isUnlocked, isCompleted, onSelect, isGatekeeper, isFin
                             </div>
                         )}
 
-                        {isUnlocked && <div className="mt-4 bg-red-600 hover:bg-red-500 text-white px-6 py-2 rounded-lg font-bold shadow-lg transition-transform active:scale-95">BOSS BATTLE</div>}
+                        {isUnlocked && (isCooldown ? (
+                            <div className="mt-4 bg-black/60 border border-red-500/60 text-red-200 px-5 py-2 rounded-lg font-bold flex items-center gap-2">
+                                <HourglassIcon className="w-5 h-5" />
+                                SEDANG REHAT · <span className="font-mono">{formatTime(cooldownRemaining!)}</span>
+                            </div>
+                        ) : (
+                            <div className="mt-4 bg-red-600 hover:bg-red-500 text-white px-6 py-2 rounded-lg font-bold shadow-lg transition-transform active:scale-95">BOSS BATTLE</div>
+                        ))}
                     </div>
                 </div>
             </Link>

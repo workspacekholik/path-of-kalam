@@ -133,7 +133,7 @@ const initialProgression: Progression = {
     unlockedAchievements: [],
     completedMissions: [],
     missionProficiency: {},
-    unlockedKitab: [], // No Kitab unlocked initially
+    unlockedKitab: [0], // Kitab Gerbang Hikmah (ch 0) terbuka sejak awal — bukan hadiah
     lastHpRegenTime: Date.now(), // Initialize HP regen timer
     lastChallengedChapter: 0, // Start at tutorial
 };
@@ -547,14 +547,25 @@ export const useGameStore = create<GameState>()(
             },
 
             // Check if player has a specific Kitab
+            // Chapter 0 (Kitab Gerbang Hikmah) is always open — it is the
+            // starting book, not a reward, so old saves get it too.
             hasKitab: (chapterId) => {
-                return get().progression.unlockedKitab.includes(chapterId);
+                return chapterId === 0 || get().progression.unlockedKitab.includes(chapterId);
             },
         }),
         {
             name: 'path-of-kalam-save', // LocalStorage key
-            version: 3, // Increment version for Kitab/HP regen
+            version: 4, // v4: Kitab Gerbang Hikmah (ch 0) terbuka sejak awal
             migrate: (persistedState: any, version: number) => {
+                // Migration to version 4 (Kitab ch 0 terbuka sejak awal)
+                if (version < 4) {
+                    if (persistedState.progression) {
+                        const kitabs = persistedState.progression.unlockedKitab || [];
+                        if (!kitabs.includes(0)) kitabs.push(0);
+                        persistedState.progression.unlockedKitab = kitabs;
+                    }
+                }
+
                 // Migration to version 3 (Kitab system & HP regen)
                 if (version < 3) {
                     if (persistedState.progression) {
