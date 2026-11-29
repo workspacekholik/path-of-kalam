@@ -27,7 +27,7 @@ const normalizeText = (text: string): string => {
 
 export default function HarakatBattleArena({ chapterId, enemyName, onComplete }: Props) {
     const router = useRouter();
-    const { gainXP, gainGold, setHp, playerStats } = useGameStore();
+    const { gainXP, gainGold, setHp, playerStats, completeBattle } = useGameStore();
     const sound = useSound();
 
     // Battle Stats — start from current player HP (not reset to 100)
@@ -127,6 +127,9 @@ export default function HarakatBattleArena({ chapterId, enemyName, onComplete }:
         const xpReward = Math.max(100, correctCount * 20);
         gainXP(xpReward);
         gainGold(200);
+        // Record the final boss win (chapter 15 = Guardian of Echoes)
+        // so the boss gate and map checkmark see it.
+        if (chapterId === 15) completeBattle('boss_awamil');
         if (onComplete) onComplete(true);
         else router.push('/map');
     };

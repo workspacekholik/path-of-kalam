@@ -30,7 +30,7 @@ interface UseBattleProps {
 }
 
 export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: UseBattleProps) {
-    const { playerStats, activeBattle, setActiveBattle, updateActiveBattle, clearActiveBattle, gainXP, gainKitab, setHp, startBossCooldown } = useGameStore();
+    const { playerStats, activeBattle, setActiveBattle, updateActiveBattle, clearActiveBattle, gainXP, gainKitab, setHp, startBossCooldown, completeBattle } = useGameStore();
     const hasInitialized = useRef(false);
 
     // Per-boss time limit (boss_sorof: 10s, others: 25s, no boss: no timer)
@@ -258,6 +258,13 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
             if (battleState.kitabDropped !== null) {
                 gainKitab(battleState.kitabDropped);
             }
+
+            // Record the boss win — this is what unlocks the next chapter
+            // (unlockChapter's boss gate) and the map's boss checkmark.
+            // It was never recorded before, so completedBattles stayed empty.
+            if (bossId) {
+                completeBattle(bossId);
+            }
         }
 
         // Apply Boss Cooldown
@@ -271,7 +278,7 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
         }
 
         clearActiveBattle();
-    }, [battleState.battleResult, battleState.playerHp, battleState.kitabDropped, setHp, gainXP, clearActiveBattle, battleState.currentQuestion, gainKitab, bossId, startBossCooldown]);
+    }, [battleState.battleResult, battleState.playerHp, battleState.kitabDropped, setHp, gainXP, clearActiveBattle, battleState.currentQuestion, gainKitab, bossId, startBossCooldown, completeBattle]);
 
     // Submit answer
     const submitAnswer = useCallback((answer: string) => {

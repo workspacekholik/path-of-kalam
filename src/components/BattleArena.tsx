@@ -38,6 +38,17 @@ const getGundulOptions = (question: Question): string[] | null => {
     return hasAmbiguity ? null : gundul;
 };
 
+/**
+ * Returns vocalized (berharakat) Arabic options if all are unique.
+ * Used for early chapters (tutorial s.d. Dhamir Valley) so students
+ * read with full harakat first. Null → fall back to Latin options.
+ */
+const getVocalizedOptions = (question: Question): string[] | null => {
+    if (!question.optionsAr || question.optionsAr.length === 0) return null;
+    const hasAmbiguity = new Set(question.optionsAr).size < question.optionsAr.length;
+    return hasAmbiguity ? null : question.optionsAr;
+};
+
 interface BattleArenaProps {
     chapterId: number;
     enemyName: string;
@@ -64,6 +75,13 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
     // Resolve Boss Data for boss battles
     const bossData = bossId ? getBossById(bossId) : null;
     const actualEnemyMaxHp = isBossBattle ? (bossData?.maxHp ?? 150) : 100;
+
+    // Display name: never show raw ids like 'dhamir_ghost' in the HUD.
+    const displayEnemyName = bossData?.name || monster?.name || enemyName;
+    // Enemy art: boss battles use the boss image. The monster lookup
+    // fails for boss names and used to fall back to the golem for ALL bosses.
+    const enemyVisual = (isBossBattle && bossData) ? bossData : monster;
+    const enemyImage = enemyVisual?.image || '/characters/monster_golem.png';
 
     const {
         playerHp,
@@ -179,15 +197,30 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
     };
 
     // ============================================================
-    // GUNDUL MODE: MUST be before any early return (Rules of Hooks)
-    // gundulOptions = Arabic without harakat (unique → use gundul)
-    // null = ambiguous after strip → fall back to Latin options
+    // HARAKAT LADDER: chapters 0 (tutorial) and 1 (Dhamir Valley)
+    // stay fully vocalized (question + answers berharakat).
+    // From chapter 2 on, questions go gundul (kitab kuning style).
+    // Display mode: 'vocalized' | 'gundul' | 'latin'
     // ============================================================
+    const isVocalizedChapter = chapterId <= 1;
+    const vocalizedOptions = useMemo(
+        () => currentQuestion ? getVocalizedOptions(currentQuestion) : null,
+        [currentQuestion?.id] // eslint-disable-line react-hooks/exhaustive-deps
+    );
     const gundulOptions = useMemo(
         () => currentQuestion ? getGundulOptions(currentQuestion) : null,
         [currentQuestion?.id] // eslint-disable-line react-hooks/exhaustive-deps
     );
-    const isGundulMode = gundulOptions !== null;
+    const displayMode = isVocalizedChapter
+        ? (vocalizedOptions ? 'vocalized' : 'latin')
+        : (gundulOptions ? 'gundul' : 'latin');
+    const isGundulMode = displayMode === 'gundul';
+    const isArabicDisplay = displayMode !== 'latin';
+    const displayOptions: string[] | null = displayMode === 'vocalized'
+        ? vocalizedOptions
+        : displayMode === 'gundul'
+            ? gundulOptions
+            : null;
 
     if (isLoading || !currentQuestion) {
         return (
@@ -198,7 +231,7 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
     }
 
     const hasLongOption = currentQuestion.options?.some((_, i) => {
-        const text = gundulOptions ? gundulOptions[i] : (currentQuestion.options![i]);
+        const text = displayOptions ? displayOptions[i] : (currentQuestion.options![i]);
         return text.length > 25;
     });
 
@@ -263,7 +296,7 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                         {/* Enemy HP */}
                         <div className="flex-1">
                             <div className="flex justify-between text-sm sm:text-base font-bold text-red-700/80 mb-1">
-                                <span className="truncate max-w-[100px] sm:max-w-none text-right text-red-700 dark:text-red-400">{enemyName}</span>
+                                <span className="truncate max-w-[100px] sm:max-w-none text-right text-red-700 dark:text-red-400">{displayEnemyName}</span>
                                 <span>{enemyHp}/{actualEnemyMaxHp}</span>
                             </div>
                             <div className="h-4 bg-gray-200/50 rounded-full overflow-hidden border border-gray-300/50">
@@ -360,12 +393,12 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                             <div className={`transition-transform duration-300 ${isAnswerRevealed && selectedAnswer !== currentQuestion.correctAnswer ? 'animate-shake' : 'animate-float'}`} style={{ animationDelay: '1.5s' }}>
                                 <div className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-red-400 bg-red-100 shadow-lg overflow-hidden mx-auto relative flex items-center justify-center ${isAnswerRevealed && selectedAnswer === currentQuestion.correctAnswer ? 'opacity-50 blur-sm' : ''}`}>
                                     <img
-                                        src={monster?.image || '/characters/monster_golem.png'}
-                                        alt={monster?.name || enemyName}
+                                        src={enemyImage}
+                                        alt={displayEnemyName}
                                         className="w-full h-full object-cover"
                                         style={{
-                                            filter: `hue-rotate(${monster?.hueRotate || 0}deg) ${isAnswerRevealed && selectedAnswer === currentQuestion.correctAnswer ? 'grayscale(100%)' : ''}`,
-                                            transform: `scale(${monster?.scale || 1})`
+                                            filter: `hue-rotate(${enemyVisual?.hueRotate || 0}deg) ${isAnswerRevealed && selectedAnswer === currentQuestion.correctAnswer ? 'grayscale(100%)' : ''}`,
+                                            transform: `scale(${enemyVisual?.scale || 1})`
                                         }}
                                     />
                                     {isAnswerRevealed && selectedAnswer === currentQuestion.correctAnswer && (
@@ -374,9 +407,9 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                                 </div>
                             </div>
                             <div className="mt-2 flex flex-col items-center">
-                                <p className="text-xs font-bold text-amber-800 bg-white/60 px-2 py-0.5 rounded-full shadow-sm">{monster?.name || enemyName}</p>
-                                {monster?.nameAr && (
-                                    <p className="text-[10px] font-arabic text-amber-700 mt-0.5" dir="rtl">{monster.nameAr}</p>
+                                <p className="text-xs font-bold text-amber-800 bg-white/60 px-2 py-0.5 rounded-full shadow-sm">{displayEnemyName}</p>
+                                {enemyVisual?.nameAr && (
+                                    <p className="text-[10px] font-arabic text-amber-700 mt-0.5" dir="rtl">{enemyVisual.nameAr}</p>
                                 )}
                             </div>
                         </div>
@@ -387,10 +420,10 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
             {/* 3. QUIZ SECTION */}
             <div className={`relative z-20 rounded-t-3xl shadow-[0_-5px_30px_rgba(0,0,0,0.1)] flex-1 min-h-0 flex flex-col w-full max-w-lg mx-auto ${theme.quizSection}`}>
                 <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col relative">
-                    {/* Question — shown gundul (tanpa harakat) */}
+                    {/* Question — berharakat di chapter awal, gundul setelahnya */}
                     <div className={`sticky top-0 z-30 pb-3 pt-2 mb-4 -mx-4 px-4 shadow-md ${theme.questionHeader}`}>
                         <p className={`text-xl sm:text-2xl font-arabic leading-relaxed drop-shadow-sm font-bold text-center ${theme.textParams}`} dir="rtl">
-                            {stripHarakat(currentQuestion.questionAr) || currentQuestion.questionAr}
+                            {isVocalizedChapter ? currentQuestion.questionAr : (stripHarakat(currentQuestion.questionAr) || currentQuestion.questionAr)}
                         </p>
                         <div className="flex justify-center mt-2 px-4">
                             <p className={`text-base sm:text-lg font-medium text-center italic ${theme.questionId}`}>{currentQuestion.questionId}</p>
@@ -398,11 +431,13 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                         {/* Mode badge */}
                         <div className="flex justify-center mt-1">
                             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                isGundulMode
-                                    ? 'bg-amber-100 border-amber-400 text-amber-700'
-                                    : 'bg-blue-100 border-blue-400 text-blue-700'
+                                displayMode === 'vocalized'
+                                    ? 'bg-green-100 border-green-400 text-green-700'
+                                    : isGundulMode
+                                        ? 'bg-amber-100 border-amber-400 text-amber-700'
+                                        : 'bg-blue-100 border-blue-400 text-blue-700'
                             }`}>
-                                {isGundulMode ? 'Baca Gundul' : 'Transliterasi'}
+                                {displayMode === 'vocalized' ? 'Berharakat' : isGundulMode ? 'Baca Gundul' : 'Transliterasi'}
                             </span>
                         </div>
                     </div>
@@ -411,14 +446,13 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                     <div className={`grid gap-3 w-full pb-24 ${hasLongOption ? 'grid-cols-1' : 'grid-cols-2'}`}>
                         {shuffledIndices.map((optionIndex) => {
                             const option = currentQuestion.options![optionIndex];
-                            // GUNDUL MODE: Show Arabic without harakat.
-                            // If gundul caused ambiguity → show Latin transliteration instead.
-                            // In Latin mode, strip the parenthetical dhamir hint (e.g. "(Anta)") from display
+                            // Display by mode: vocalized Arabic (ch 0-1), gundul
+                            // Arabic (ch 2+), or Latin transliteration (fallback).
+                            // In Latin mode, strip the parenthetical dhamir hint (e.g. "(Anta)")
                             // so it doesn't give away the answer.
-                            const displayText = isGundulMode
-                                ? gundulOptions![optionIndex]          // unique gundul Arabic
-                                : stripLatinHint(option);              // Latin without hint
-                            const isArabicDisplay = isGundulMode;
+                            const displayText = displayMode === 'latin'
+                                ? stripLatinHint(option)
+                                : displayOptions![optionIndex];
                             const isSelected = selectedAnswer === option;
                             const isCorrect = option === currentQuestion.correctAnswer;
 
@@ -467,14 +501,18 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                                     {/* Show correct answer when student answered wrong */}
                                     {selectedAnswer !== currentQuestion.correctAnswer && (
                                         <p className={`mt-1 font-bold ${
-                                            isGundulMode ? 'font-arabic text-lg text-right' : 'text-sm'
-                                        }`} dir={isGundulMode ? 'rtl' : 'ltr'}>
-                                            <span className="inline-flex items-center gap-1"><CheckIcon className="w-4 h-4 inline" /> {isGundulMode && currentQuestion.optionsAr
-                                                ? stripHarakat(
-                                                    currentQuestion.optionsAr[
+                                            isArabicDisplay ? 'font-arabic text-lg text-right' : 'text-sm'
+                                        }`} dir={isArabicDisplay ? 'rtl' : 'ltr'}>
+                                            <span className="inline-flex items-center gap-1"><CheckIcon className="w-4 h-4 inline" /> {isArabicDisplay && currentQuestion.optionsAr
+                                                ? (displayMode === 'vocalized'
+                                                    ? (currentQuestion.optionsAr[
                                                         currentQuestion.options!.indexOf(currentQuestion.correctAnswer)
-                                                    ] || currentQuestion.correctAnswer
-                                                )
+                                                    ] || currentQuestion.correctAnswer)
+                                                    : stripHarakat(
+                                                        currentQuestion.optionsAr[
+                                                            currentQuestion.options!.indexOf(currentQuestion.correctAnswer)
+                                                        ] || currentQuestion.correctAnswer
+                                                    ))
                                                 : stripLatinHint(currentQuestion.correctAnswer)
                                             }</span>
                                         </p>

@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { Item, items } from '@/data/items';
 import { storyMissions } from '@/data/story';
 import { chapters } from '@/data/chapters';
+import { bosses } from '@/data/bosses';
 import { achievements, checkAchievementCondition, Achievement } from '@/data/achievements';
 
 // Gender Type
@@ -327,6 +328,25 @@ export const useGameStore = create<GameState>()(
                     // Player doesn't meet level requirement - don't unlock
                     console.log(`Cannot unlock Chapter ${chapterId}: requires level ${chapter.requiredLevel}, player is level ${playerLevel}`);
                     return;
+                }
+
+                // Boss gate: the next chapter only opens after the boss
+                // guarding the previous chapter is defeated — either by a
+                // recorded boss win or by completing its story mission.
+                // (Chapters with no guarding boss open on mission completion.)
+                if (chapterId > 0) {
+                    const guardBoss = bosses.find(b => b.requiredChapterId === chapterId - 1);
+                    if (guardBoss) {
+                        const prog = get().progression;
+                        const bossMission = storyMissions.find(m =>
+                            m.steps.some(s => s.type === 'boss' && s.battleEnemyId === guardBoss.id));
+                        const defeated = prog.completedBattles.includes(guardBoss.id)
+                            || (bossMission ? prog.completedMissions.includes(bossMission.id) : false);
+                        if (!defeated) {
+                            console.log(`Cannot unlock Chapter ${chapterId}: boss ${guardBoss.id} not defeated yet`);
+                            return;
+                        }
+                    }
                 }
 
                 set((state) => ({

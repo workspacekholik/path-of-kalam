@@ -110,9 +110,9 @@ export default function WorldMap() {
             {/* Subtle geometric pattern background */}
             <div className="absolute inset-0 bg-[url('/patterns/pattern.png')] bg-repeat opacity-[0.07] pointer-events-none z-0"></div>
 
-            {/* Premium Fixed Header Bar */}
-            {/* Premium Fixed Header Bar */}
-            <div className="fixed top-0 left-0 w-full z-50 px-4 py-3 pointer-events-none"
+            {/* Sticky Header Bar — stays on top while scrolling (fixed broke
+                on some mobile browsers, letting map content slide over it) */}
+            <div className="sticky top-0 left-0 w-full z-50 px-4 py-3 pointer-events-none"
                 style={{
                     paddingTop: 'max(0.75rem, var(--safe-top))',
                     paddingLeft: 'max(1.5rem, var(--safe-left))',
@@ -221,8 +221,9 @@ export default function WorldMap() {
                 </div>
             </div>
 
-            {/* Adventure Map Container - Added top padding for fixed HUD */}
-            <div className="relative max-w-4xl mx-auto mb-20 animate-slide-up pt-32" style={{ animationDelay: '0.1s' }}>
+            {/* Adventure Map Container — header is sticky now, so it already
+                reserves its own space; only a small gap is needed */}
+            <div className="relative max-w-4xl mx-auto mb-20 animate-slide-up pt-6" style={{ animationDelay: '0.1s' }}>
 
                 {/* SVG Path Layer */}
                 <svg className="absolute top-0 left-0 w-full h-full pointer-events-none z-0" style={{ minHeight: '1500px' }}>
@@ -300,16 +301,15 @@ export default function WorldMap() {
                             const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
                             const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
 
-                            // Level-based unlock: check if player level meets the required chapter's level requirement
-                            const requiredChapter = chapters.find(c => c.id === boss.requiredChapterId);
-                            const meetsLevelRequirement = requiredChapter ? playerStats.level >= (requiredChapter.requiredLevel || 1) : false;
-
+                            // Boss gate: only after the chapter's story mission is done.
+                            // No level bypass — reaching a boss early used to let
+                            // players skip chapters and open stages without a boss win.
                             return (
                                 <BossNode
                                     key={boss.id}
                                     boss={boss}
-                                    // Unlock if: (chapter unlocked AND mission done) OR (meets level requirement)
-                                    isUnlocked={(progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone) || meetsLevelRequirement}
+                                    // Unlock if: chapter unlocked AND its story mission done
+                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
                                     isCompleted={progression.completedBattles.includes(boss.id)}
                                     onSelect={() => sound.playBattleStart()}
                                     cooldownRemaining={getBossCooldownRemaining(boss.id)}
@@ -352,15 +352,14 @@ export default function WorldMap() {
                             const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
                             const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
 
-                            // Level-based unlock
-                            const requiredChapter = chapters.find(c => c.id === boss.requiredChapterId);
-                            const meetsLevelRequirement = requiredChapter ? playerStats.level >= (requiredChapter.requiredLevel || 1) : false;
-
+                            // Boss gate: only after the chapter's story mission is done.
+                            // No level bypass — reaching a boss early used to let
+                            // players skip chapters and open stages without a boss win.
                             return (
                                 <BossNode
                                     key={boss.id}
                                     boss={boss}
-                                    isUnlocked={(progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone) || meetsLevelRequirement}
+                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
                                     isCompleted={progression.completedBattles.includes(boss.id)}
                                     onSelect={() => sound.playBattleStart()}
                                     cooldownRemaining={getBossCooldownRemaining(boss.id)}
@@ -392,15 +391,14 @@ export default function WorldMap() {
                             const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
                             const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
 
-                            // Level-based unlock
-                            const requiredChapter = chapters.find(c => c.id === boss.requiredChapterId);
-                            const meetsLevelRequirement = requiredChapter ? playerStats.level >= (requiredChapter.requiredLevel || 1) : false;
-
+                            // Boss gate: only after the chapter's story mission is done.
+                            // No level bypass — reaching a boss early used to let
+                            // players skip chapters and open stages without a boss win.
                             return (
                                 <BossNode
                                     key={boss.id}
                                     boss={boss}
-                                    isUnlocked={(progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone) || meetsLevelRequirement}
+                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
                                     isCompleted={progression.completedBattles.includes(boss.id)}
                                     onSelect={() => sound.playBattleStart()}
                                     cooldownRemaining={getBossCooldownRemaining(boss.id)}
@@ -565,7 +563,7 @@ function BossNode({ boss, isUnlocked, isCompleted, onSelect, isGatekeeper, isFin
         const h = Math.floor(ms / 3600000);
         const m = Math.floor((ms % 3600000) / 60000);
         const s = Math.floor((ms % 60000) / 1000);
-        return `${h}j ${m}m ${s}d`;
+        return `${h}j ${m}m ${s}dtk`;
     };
 
     return (
