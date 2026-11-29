@@ -5,6 +5,11 @@ import { Question, getRandomQuestion, getQuestionsByChapter, getRandomQuestionFo
 import { guardianOfEchoesQuestions } from '@/data/questions_harakat';
 import { getBossById } from '@/data/bosses';
 import { useGameStore } from '@/store/gameStore';
+import { submitScoreAfterBattle } from '@/lib/leaderboard';
+
+// Battle HP is local to each battle: every battle starts at full HP and
+// damage taken never leaves the battle (no energy system outside battles).
+export const PLAYER_MAX_HP = 100;
 
 interface BattleState {
     playerHp: number;
@@ -30,14 +35,14 @@ interface UseBattleProps {
 }
 
 export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: UseBattleProps) {
-    const { playerStats, activeBattle, setActiveBattle, updateActiveBattle, clearActiveBattle, gainXP, gainKitab, setHp, startBossCooldown, completeBattle } = useGameStore();
+    const { playerStats, activeBattle, setActiveBattle, updateActiveBattle, clearActiveBattle, gainXP, gainKitab, startBossCooldown, completeBattle } = useGameStore();
     const hasInitialized = useRef(false);
 
     // Per-boss time limit (boss_sorof: 10s, others: 25s, no boss: no timer)
     const bossTimeLimit = bossId ? (getBossById(bossId)?.timeLimitSeconds ?? 25) : 25;
 
     const [battleState, setBattleState] = useState<BattleState>({
-        playerHp: 100,
+        playerHp: PLAYER_MAX_HP,
         enemyHp: enemyMaxHp,
         currentQuestion: null,
         selectedAnswer: null,
@@ -98,7 +103,7 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
 
                 hasInitialized.current = true;
             } else {
-                // New Battle - Start with current HP (no full restore)
+                // New Battle - always start at full HP
                 // Use dedicated pool based on boss type
 
                 if (bossId === 'boss_awamil') {
@@ -118,7 +123,7 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
                 }
 
                 const newState = {
-                    playerHp: playerStats.hp, // Use current HP, don't reset to max
+                    playerHp: PLAYER_MAX_HP, // Always start at full HP
                     enemyHp: enemyMaxHp,
                     currentQuestion: question,
                     selectedAnswer: null,
@@ -142,7 +147,7 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
                     currentQuestionId: question?.id || null,
                     currentQuestionIndex: 0,
                     askedQuestionIds: question ? [question.id] : [],
-                    playerHp: playerStats.hp, // Save actual current HP, not maxHp
+                    playerHp: PLAYER_MAX_HP, // Battle-local HP, always starts full
                     enemyHp: enemyMaxHp,
                     combo: 0,
                     isAnswerRevealed: false,
@@ -155,7 +160,7 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
 
         // Attempt init immediately
         initBattle();
-    }, [chapterId, enemyMaxHp, playerStats.maxHp, setActiveBattle, bossId]);
+    }, [chapterId, enemyMaxHp, setActiveBattle, bossId]);
 
     // Sync changes to store (Debounced or on significant events could be better, but direct for now)
     useEffect(() => {
@@ -229,12 +234,10 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
         return 0;
     }, [playerStats.fahm]);
 
-    // Handle Battle End Side Effects (XP, Clear, HP Sync)
+    // Handle Battle End Side Effects (XP, Clear) — battle damage does NOT
+    // persist outside the battle; there is no energy system anymore.
     useEffect(() => {
         if (battleState.battleResult === 'ongoing') return;
-
-        // Sync HP back to store (persist damage taken during battle)
-        setHp(battleState.playerHp);
 
         if (battleState.battleResult === 'win') {
             const baseXpReward = battleState.currentQuestion?.xpReward || 20;
@@ -278,7 +281,12 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
         }
 
         clearActiveBattle();
-    }, [battleState.battleResult, battleState.playerHp, battleState.kitabDropped, setHp, gainXP, clearActiveBattle, battleState.currentQuestion, gainKitab, bossId, startBossCooldown, completeBattle]);
+
+        // Leaderboard pesantren: kirim skor terbaik saat ini (menang/kalah).
+        // Best-effort + debounce + antrean offline ditangani di dalam
+        // submitScoreAfterBattle — tidak pernah menghambat permainan.
+        submitScoreAfterBattle();
+    }, [battleState.battleResult, battleState.kitabDropped, gainXP, clearActiveBattle, battleState.currentQuestion, gainKitab, bossId, startBossCooldown, completeBattle]);
 
     // Submit answer
     const submitAnswer = useCallback((answer: string) => {
@@ -335,7 +343,7 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
     // Next question
     const nextQuestion = useCallback(() => {
         if (battleState.battleResult !== 'ongoing') {
-            // Battle ended - do NOT restore HP (HP persists)
+            // Battle ended - HP does not persist outside the battle
             onBattleEnd?.(battleState.battleResult as 'win' | 'lose');
             return;
         }

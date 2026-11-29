@@ -4,7 +4,7 @@ export interface Item {
     nameAr: string;
     description: string;
     type: 'consumable' | 'equipment';
-    effectType: 'heal' | 'buff_xp' | 'buff_damage';
+    effectType: 'buff_xp' | 'buff_damage';
     effectValue: number;
     duration?: number; // In battles, if applicable
     price: number;
@@ -13,17 +13,6 @@ export interface Item {
 
 export const items: Item[] = [
     // Consumables
-    {
-        id: 'ink_potion',
-        name: 'Tinta Emas',
-        nameAr: 'حِبْرُ الذَّهَبِ',
-        description: 'Memulihkan 30 HP. Rasanya seperti madu.',
-        type: 'consumable',
-        effectType: 'heal',
-        effectValue: 30,
-        price: 50,
-        icon: '🧪'
-    },
     {
         id: 'coffee_brew',
         name: 'Kopi Santri',

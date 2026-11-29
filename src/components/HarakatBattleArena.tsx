@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
+import { PLAYER_MAX_HP } from '@/hooks/useBattle';
 import { useSound } from '@/hooks/useSound';
 import { harakatQuestions } from '@/data/questions_harakat';
 import { useRouter } from 'next/navigation';
@@ -27,13 +28,14 @@ const normalizeText = (text: string): string => {
 
 export default function HarakatBattleArena({ chapterId, enemyName, onComplete }: Props) {
     const router = useRouter();
-    const { gainXP, gainGold, setHp, playerStats, completeBattle } = useGameStore();
+    const { gainXP, gainGold, completeBattle } = useGameStore();
     const sound = useSound();
 
-    // Battle Stats — start from current player HP (not reset to 100)
-    const [playerHP, setPlayerHPState] = useState(playerStats.hp);
+    // Battle Stats — battle-local HP, always starts full; damage taken
+    // here never leaves the battle (no energy system outside battles).
+    const [playerHP, setPlayerHPState] = useState(PLAYER_MAX_HP);
     const [bossHP, setBossHP] = useState(100);
-    const playerMaxHP = playerStats.maxHp;
+    const playerMaxHP = PLAYER_MAX_HP;
 
     // Track correct answers for XP calculation
     const [correctCount, setCorrectCount] = useState(0);
@@ -121,8 +123,6 @@ export default function HarakatBattleArena({ chapterId, enemyName, onComplete }:
     };
 
     const handleVictory = () => {
-        // Sync HP to global store so damage persists on map
-        setHp(playerHP);
         // XP based on correct answers (20 XP each, minimum 100)
         const xpReward = Math.max(100, correctCount * 20);
         gainXP(xpReward);
@@ -135,8 +135,6 @@ export default function HarakatBattleArena({ chapterId, enemyName, onComplete }:
     };
 
     const handleDefeat = () => {
-        // Sync HP=0 to global store
-        setHp(0);
         if (onComplete) onComplete(false);
         else router.push('/map');
     };

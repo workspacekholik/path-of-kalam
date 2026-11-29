@@ -8,6 +8,13 @@ import DialogueSystem from './DialogueSystem';
 import BattleArena from '@/components/BattleArena';
 import HarakatArena from '@/components/HarakatArena';
 import HarakatBattleArena from '@/components/HarakatBattleArena';
+import ModePicker from '@/components/modes/ModePicker';
+import TashrifChainBattle from '@/components/modes/TashrifChainBattle';
+import IrabDuelBattle from '@/components/modes/IrabDuelBattle';
+import FindErrorBattle from '@/components/modes/FindErrorBattle';
+import SentenceBuildBattle from '@/components/modes/SentenceBuildBattle';
+import HarakatBattleMode from '@/components/modes/HarakatBattleMode';
+import type { BattleMode } from '@/components/modes/modes';
 import { useRouter } from 'next/navigation';
 import { chapters } from '@/data/chapters';
 
@@ -36,6 +43,10 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
     const [viewState, setViewState] = useState<'loading' | 'active' | 'saving' | 'complete'>('loading');
     const [showGrindMessage, setShowGrindMessage] = useState(false);
+    // Fase 5: mode battle yang dipilih untuk battle bebas (arcade).
+    // Hanya dipakai saat viewState === 'complete' dan BUKAN boss —
+    // misi cerita dan boss tidak pernah menyentuh state ini.
+    const [selectedMode, setSelectedMode] = useState<BattleMode | null>(null);
 
     // Initial State Check
     useEffect(() => {
@@ -169,7 +180,8 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
         );
     }
 
-    // Arcade Mode
+    // Arcade Mode (battle bebas: misi sudah selesai atau tidak ada misi).
+    // Boss tetap lewat jalur Kuis di bawah (tanpa pemilih mode).
     if (viewState === 'complete') {
         // Guardian of Echoes (final boss) is a harakat typing battle:
         // type the fully vocalized text to defeat him.
@@ -182,12 +194,86 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
                 />
             );
         }
-        // All chapters including Boss Chapter 15 use BattleArena (Multiple Choice)
+        // Boss battles (non-final): Quiz only, no mode picker.
+        if (bossId) {
+            return (
+                <BattleArena
+                    chapterId={chapterId}
+                    enemyName={enemyName}
+                    isBossBattle={true}
+                    bossId={bossId}
+                    onComplete={() => router.push('/map')}
+                />
+            );
+        }
+        // Free battle: pick a mode first (only modes available for
+        // this chapter are shown — see getAvailableModes).
+        if (!selectedMode) {
+            return (
+                <ModePicker
+                    chapterId={chapterId}
+                    enemyName={enemyName}
+                    onSelect={setSelectedMode}
+                    onBack={() => router.push('/map')}
+                />
+            );
+        }
+        if (selectedMode === 'tashrif') {
+            return (
+                <TashrifChainBattle
+                    chapterId={chapterId}
+                    enemyName={enemyName}
+                    onComplete={() => router.push('/map')}
+                    onChangeMode={() => setSelectedMode(null)}
+                />
+            );
+        }
+        if (selectedMode === 'irab') {
+            return (
+                <IrabDuelBattle
+                    chapterId={chapterId}
+                    enemyName={enemyName}
+                    onComplete={() => router.push('/map')}
+                    onChangeMode={() => setSelectedMode(null)}
+                />
+            );
+        }
+        if (selectedMode === 'salah') {
+            return (
+                <FindErrorBattle
+                    chapterId={chapterId}
+                    enemyName={enemyName}
+                    onComplete={() => router.push('/map')}
+                    onChangeMode={() => setSelectedMode(null)}
+                />
+            );
+        }
+        if (selectedMode === 'susun') {
+            return (
+                <SentenceBuildBattle
+                    chapterId={chapterId}
+                    enemyName={enemyName}
+                    onComplete={() => router.push('/map')}
+                    onChangeMode={() => setSelectedMode(null)}
+                />
+            );
+        }
+        if (selectedMode === 'harakat') {
+            return (
+                <HarakatBattleMode
+                    chapterId={chapterId}
+                    enemyName={enemyName}
+                    onComplete={() => router.push('/map')}
+                    onChangeMode={() => setSelectedMode(null)}
+                />
+            );
+        }
+        // Kuis (mode lama) — perilaku arcade tidak berubah.
         return (
             <BattleArena
                 chapterId={chapterId}
                 enemyName={enemyName}
-                isBossBattle={!!bossId}
+                isBossBattle={false}
                 bossId={bossId}
                 onComplete={() => router.push('/map')}
             />
@@ -207,7 +293,7 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
             return <DialogueSystem key={currentStep.id} step={currentStep} onComplete={handleStepComplete} />;
         }
 
-        // Harakat steps: type the fully vocalized text (practice mode, no HP loss)
+        // Harakat steps: type the fully vocalized text (practice mode, no battle damage)
         if (currentStep.type === 'harakat') {
             return (
                 <HarakatArena

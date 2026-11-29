@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Item, items } from '@/data/items';
+import { MufradatWord, MufradatProgressEntry } from '@/data/types';
+import { getDueWords } from '@/data/mufradat';
 import { storyMissions } from '@/data/story';
 import { chapters } from '@/data/chapters';
 import { bosses } from '@/data/bosses';
@@ -10,8 +12,6 @@ import { achievements, checkAchievementCondition, Achievement } from '@/data/ach
 export type Gender = 'male' | 'female';
 // Player Stats Interface
 interface PlayerStats {
-    hp: number;
-    maxHp: number;
     xp: number;
     gold: number; // NEW
     level: number;
@@ -40,7 +40,6 @@ interface Progression {
     completedMissions: string[]; // Story Mission IDs
     missionProficiency: Record<number, number>; // Chapter ID -> Proficiency decimal (0.0 - 1.0)
     unlockedKitab: number[]; // Chapter IDs for unlocked Kitab materials
-    lastHpRegenTime: number; // Timestamp for HP regeneration
     lastChallengedChapter: number; // Last chapter/boss entered for map scroll
 }
 
@@ -72,16 +71,14 @@ interface GameState {
     stats: PlayerTrackingStats; // New tracking stats
     progression: Progression;
     activeBattle: ActiveBattleState | null;
+    // Fase 5 D1 — Mufradat SRS: kataId -> { box, dueAt }
+    mufradatProgress: Record<string, MufradatProgressEntry>;
 
     // Actions
     setPlayerName: (name: string) => void;
     setPlayerGender: (gender: Gender) => void;
     gainXP: (amount: number) => void;
     gainGold: (amount: number) => void; // NEW
-    takeDamage: (amount: number) => void;
-    setHp: (hp: number) => void; // Direct HP set for battle sync
-    heal: (amount: number) => void;
-    restoreHp: () => void; // NEW - Restore HP to max
     buyItem: (itemId: string) => boolean; // NEW
     useItem: (itemId: string) => boolean; // NEW
     unlockChapter: (chapterId: number) => void;
@@ -107,16 +104,17 @@ interface GameState {
     completeMission: (missionId: string) => void;
     updateProficiency: (chapterId: number, amount: number) => void;
 
-    // Kitab & HP Regen Actions
-    regenHp: () => void; // Time-based HP regeneration
+    // Kitab Actions
     gainKitab: (chapterId: number) => void; // Unlock a Kitab
     hasKitab: (chapterId: number) => boolean; // Check if Kitab is unlocked
+
+    // Mufradat SRS Actions (Fase 5 D1)
+    reviewMufradat: (kataId: string, benar: boolean) => void;
+    getDueMufradat: (limit?: number) => MufradatWord[];
 }
 
 // Initial State
 const initialPlayerStats: PlayerStats = {
-    hp: 100,
-    maxHp: 100,
     xp: 0,
     gold: 100, // Initial gold
     level: 1,
@@ -134,7 +132,6 @@ const initialProgression: Progression = {
     completedMissions: [],
     missionProficiency: {},
     unlockedKitab: [0], // Kitab Gerbang Hikmah (ch 0) terbuka sejak awal — bukan hadiah
-    lastHpRegenTime: Date.now(), // Initialize HP regen timer
     lastChallengedChapter: 0, // Start at tutorial
 };
 
@@ -189,6 +186,7 @@ export const useGameStore = create<GameState>()(
             progression: initialProgression,
             stats: initialTrackingStats,
             activeBattle: null,
+            mufradatProgress: {},
 
             setPlayerName: (name) => set({ playerName: name }),
 
@@ -204,10 +202,8 @@ export const useGameStore = create<GameState>()(
                         ...state.playerStats,
                         xp: currentXP,
                         level: newLevel,
-                        // Level up bonus: +5 maxHp only (HP does NOT restore)
-                        maxHp: newLevel > currentLevel ? state.playerStats.maxHp + 5 : state.playerStats.maxHp,
-                        // Keep current HP unchanged on level up
-                        hp: state.playerStats.hp,
+                        // Level up bonus: +50 gold
+                        gold: newLevel > currentLevel ? state.playerStats.gold + 50 : state.playerStats.gold,
                     },
                 }));
             },
@@ -217,42 +213,6 @@ export const useGameStore = create<GameState>()(
                     playerStats: {
                         ...state.playerStats,
                         gold: (state.playerStats.gold || 0) + amount, // Safeguard
-                    },
-                }));
-            },
-
-            takeDamage: (amount) => {
-                set((state) => ({
-                    playerStats: {
-                        ...state.playerStats,
-                        hp: Math.max(0, state.playerStats.hp - amount),
-                    },
-                }));
-            },
-
-            setHp: (hp) => {
-                set((state) => ({
-                    playerStats: {
-                        ...state.playerStats,
-                        hp: Math.min(Math.max(0, hp), state.playerStats.maxHp),
-                    },
-                }));
-            },
-
-            heal: (amount) => {
-                set((state) => ({
-                    playerStats: {
-                        ...state.playerStats,
-                        hp: Math.min(state.playerStats.maxHp, state.playerStats.hp + amount),
-                    },
-                }));
-            },
-
-            restoreHp: () => {
-                set((state) => ({
-                    playerStats: {
-                        ...state.playerStats,
-                        hp: state.playerStats.maxHp, // Restore to full
                     },
                 }));
             },
@@ -296,14 +256,6 @@ export const useGameStore = create<GameState>()(
                 if (itemIndex === -1 || inventory[itemIndex].count <= 0) return false;
 
                 // Apply Effect
-                if (item.effectType === 'heal') {
-                    set((s) => ({
-                        playerStats: {
-                            ...s.playerStats,
-                            hp: Math.min(s.playerStats.maxHp, s.playerStats.hp + item.effectValue),
-                        },
-                    }));
-                }
                 // TODO: Handle buff effects
 
                 // Reduce count
@@ -444,6 +396,7 @@ export const useGameStore = create<GameState>()(
                     progression: initialProgression,
                     stats: initialTrackingStats,
                     activeBattle: null,
+                    mufradatProgress: {},
                 });
             },
 
@@ -511,29 +464,6 @@ export const useGameStore = create<GameState>()(
                 });
             },
 
-            // HP Regeneration: 10 HP per 2 minutes (120000ms)
-            regenHp: () => {
-                const state = get();
-                const lastRegen = state.progression.lastHpRegenTime || Date.now();
-                const now = Date.now();
-                const timeDiff = now - lastRegen;
-                const regenCycles = Math.floor(timeDiff / 120000); // 2 minutes per cycle
-
-                if (regenCycles > 0) {
-                    const hpToRegen = regenCycles * 10;
-                    set((s) => ({
-                        playerStats: {
-                            ...s.playerStats,
-                            hp: Math.min(s.playerStats.maxHp, s.playerStats.hp + hpToRegen),
-                        },
-                        progression: {
-                            ...s.progression,
-                            lastHpRegenTime: now,
-                        }
-                    }));
-                }
-            },
-
             // Unlock a Kitab for reading
             gainKitab: (chapterId) => {
                 set((state) => ({
@@ -552,11 +482,69 @@ export const useGameStore = create<GameState>()(
             hasKitab: (chapterId) => {
                 return chapterId === 0 || get().progression.unlockedKitab.includes(chapterId);
             },
+
+            // Mufradat SRS (Fase 5 D1) — 3 keranjang: 0 = baru, 1 = belajar, 2 = hafal.
+            // Benar: naik 1 keranjang; jatuh tempo keranjang baru 1 hari (box 1),
+            // 3 hari (box 2), 7 hari (tetap di box 2). Salah: kembali ke box 0,
+            // jatuh tempo segera (sekarang juga).
+            reviewMufradat: (kataId, benar) => {
+                const DAY_MS = 24 * 60 * 60 * 1000;
+                set((state) => {
+                    const progress = state.mufradatProgress || {};
+                    const current = progress[kataId];
+                    const box = current ? current.box : 0;
+                    let nextBox: 0 | 1 | 2;
+                    let dueAt: number;
+                    if (benar) {
+                        if (box === 2) {
+                            nextBox = 2;
+                            dueAt = Date.now() + 7 * DAY_MS;
+                        } else if (box === 1) {
+                            nextBox = 2;
+                            dueAt = Date.now() + 3 * DAY_MS;
+                        } else {
+                            nextBox = 1;
+                            dueAt = Date.now() + DAY_MS;
+                        }
+                    } else {
+                        nextBox = 0;
+                        dueAt = Date.now();
+                    }
+                    return {
+                        mufradatProgress: {
+                            ...progress,
+                            [kataId]: { box: nextBox, dueAt },
+                        },
+                    };
+                });
+            },
+
+            // Kata yang jatuh tempo (dueAt sudah lewat) lebih dulu, lalu kata
+            // baru yang belum pernah di-review; dibatasi per sesi (default 20).
+            getDueMufradat: (limit = 20) => {
+                return getDueWords(get().mufradatProgress || {}, limit);
+            },
         }),
         {
             name: 'path-of-kalam-save', // LocalStorage key
-            version: 4, // v4: Kitab Gerbang Hikmah (ch 0) terbuka sejak awal
+            version: 6, // v6: Mufradat SRS (Taman Kata) — mufradatProgress
             migrate: (persistedState: any, version: number) => {
+                // Migration to version 6 (Mufradat SRS)
+                if (version < 6) {
+                    persistedState.mufradatProgress = persistedState.mufradatProgress || {};
+                }
+
+                // Migration to version 5 (hapus sistem energy)
+                if (version < 5) {
+                    if (persistedState.progression) {
+                        delete persistedState.progression.lastHpRegenTime;
+                    }
+                    if (persistedState.playerStats) {
+                        delete persistedState.playerStats.hp;
+                        delete persistedState.playerStats.maxHp;
+                    }
+                }
+
                 // Migration to version 4 (Kitab ch 0 terbuka sejak awal)
                 if (version < 4) {
                     if (persistedState.progression) {
@@ -566,11 +554,10 @@ export const useGameStore = create<GameState>()(
                     }
                 }
 
-                // Migration to version 3 (Kitab system & HP regen)
+                // Migration to version 3 (Kitab system)
                 if (version < 3) {
                     if (persistedState.progression) {
                         persistedState.progression.unlockedKitab = persistedState.progression.unlockedKitab || [];
-                        persistedState.progression.lastHpRegenTime = persistedState.progression.lastHpRegenTime || Date.now();
                     }
                 }
 

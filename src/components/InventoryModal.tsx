@@ -2,7 +2,6 @@
 
 import { useGameStore } from '@/store/gameStore';
 import { items } from '@/data/items';
-import { useSound } from '@/hooks/useSound';
 
 interface InventoryModalProps {
     isOpen: boolean;
@@ -10,8 +9,7 @@ interface InventoryModalProps {
 }
 
 export default function InventoryModal({ isOpen, onClose }: InventoryModalProps) {
-    const { progression, playerStats, useItem } = useGameStore();
-    const sound = useSound();
+    const { progression } = useGameStore();
 
     if (!isOpen) return null;
 
@@ -23,13 +21,6 @@ export default function InventoryModal({ isOpen, onClose }: InventoryModalProps)
         return { ...itemDef, count: slot.count };
     }).filter(i => i.id);
 
-    const handleUse = (itemId: string) => {
-        const success = useItem(itemId);
-        if (success) {
-            sound.playVictory(); // Reuse sound
-        }
-    };
-
     return (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 animate-fade-in p-4">
             <div className="bg-[#FFFBF0] rounded-2xl w-full max-w-lg shadow-2xl border-4 border-amber-800 animate-slide-up relative">
@@ -40,9 +31,6 @@ export default function InventoryModal({ isOpen, onClose }: InventoryModalProps)
                         <span>🎒</span> Tas Santri (Inventory)
                     </h2>
                     <div className="flex items-center gap-2">
-                        <span className="bg-amber-900 px-3 py-1 rounded-full text-sm">
-                            ❤️ {playerStats.hp}/{playerStats.maxHp}
-                        </span>
                         <button onClick={onClose} className="hover:bg-amber-700 p-1 rounded-full">✕</button>
                     </div>
                 </div>
@@ -67,15 +55,7 @@ export default function InventoryModal({ isOpen, onClose }: InventoryModalProps)
                                         <h3 className="font-bold text-amber-900">{item.name}</h3>
                                         <p className="text-xs text-gray-500 mt-1">{item.description}</p>
                                     </div>
-                                    {item.type === 'consumable' && item.effectType === 'heal' && (
-                                        <button
-                                            onClick={() => handleUse(item.id!)}
-                                            className="px-4 py-2 bg-green-600 text-white rounded-lg font-bold text-sm hover:bg-green-700 shadow-md transition-all active:scale-95"
-                                        >
-                                            Gunakan
-                                        </button>
-                                    )}
-                                    {item.type === 'consumable' && item.effectType !== 'heal' && (
+                                    {item.type === 'consumable' && (
                                         <span className="px-3 py-2 bg-gray-300 text-gray-600 rounded-lg text-xs font-medium">
                                             Gunakan di Battle
                                         </span>

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { useSound } from '@/hooks/useSound';
 import { harakatQuestions } from '@/data/questions_harakat';
+import type { Question } from '@/data/types';
 import { useRouter } from 'next/navigation';
 import { CheckIcon, CrossIcon, LightbulbIcon } from './icons';
 
@@ -11,6 +12,19 @@ interface Props {
     chapterId: number;
     bossImage?: string;
     onComplete?: (isWin: boolean) => void;
+    // --- Fase 5: dipakai ulang sebagai mode battle "Tebak Harakat" ---
+    // Bila `questions` diisi, pool itu yang dipakai (bukan filter
+    // harakatQuestions ch 12-14). Perilaku default tidak berubah.
+    questions?: Question[];
+    // Bila diisi, tombol "Keluar" memanggil ini (bukan router.push('/map')).
+    onExit?: () => void;
+    // Hadiah saat satu set selesai (default 500 XP / 300 gold, seperti
+    // latihan Kitab). Mode battle mengoper 0 dan memberi hadiah sendiri.
+    rewardXp?: number;
+    rewardGold?: number;
+    // Dipanggil tiap jawaban diperiksa (benar/salah) — dipakai mode
+    // battle untuk menghitung damage/HP. Latihan biasa mengabaikannya.
+    onAnswer?: (correct: boolean) => void;
 }
 
 // Helper: Strip harakat to get gundul version
@@ -25,7 +39,7 @@ const normalizeText = (text: string): string => {
         .trim();
 };
 
-export default function HarakatArena({ chapterId, bossImage, onComplete }: Props) {
+export default function HarakatArena({ chapterId, bossImage, onComplete, questions: questionsOverride, onExit, rewardXp, rewardGold, onAnswer }: Props) {
     const router = useRouter();
     const { gainXP, gainGold } = useGameStore();
     const sound = useSound();
@@ -36,8 +50,8 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
     const [showAnswer, setShowAnswer] = useState(false);
     const inputRef = useRef<HTMLTextAreaElement>(null);
 
-    // Filter questions for this chapter
-    const questions = harakatQuestions.filter(q => q.chapterId === chapterId);
+    // Filter questions for this chapter (atau pakai pool override Fase 5).
+    const questions = questionsOverride ?? harakatQuestions.filter(q => q.chapterId === chapterId);
     const currentQuestion = questions[currentQuestionIndex];
 
     // Focus input on load — only on non-touch devices to avoid keyboard popup on mobile
@@ -64,6 +78,7 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
     const handleSuccess = () => {
         setFeedback('correct');
         sound.playCorrect();
+        onAnswer?.(true);
 
         setTimeout(() => {
             if (currentQuestionIndex < questions.length - 1) {
@@ -80,6 +95,7 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
     const handleFailure = () => {
         setFeedback('incorrect');
         setShowAnswer(true);
+        onAnswer?.(false);
         // sound.playWrong();
     };
 
@@ -91,8 +107,8 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
     };
 
     const handleComplete = () => {
-        gainXP(500);
-        gainGold(300);
+        gainXP(rewardXp ?? 500);
+        gainGold(rewardGold ?? 300);
         if (onComplete) onComplete(true);
         else router.push('/map');
     };
@@ -131,7 +147,7 @@ export default function HarakatArena({ chapterId, bossImage, onComplete }: Props
                 <div className="bg-slate-800/80 px-4 py-2 rounded-full border border-slate-600">
                     <span className="text-amber-400 font-bold">Soal {currentQuestionIndex + 1}/{questions.length}</span>
                 </div>
-                <button onClick={() => router.push('/map')} className="text-sm text-slate-400 hover:text-white">
+                <button onClick={() => { if (onExit) onExit(); else router.push('/map'); }} className="text-sm text-slate-400 hover:text-white">
                     Keluar
                 </button>
             </div>

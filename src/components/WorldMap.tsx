@@ -8,18 +8,24 @@ import { getQuestionCountByChapter } from '@/data/questions';
 import { getMaterialByChapter, StudyMaterial } from '@/data/materials';
 import { bosses, Boss } from '@/data/bosses';
 import LibraryModal from './LibraryModal';
+import LeaderboardModal from './LeaderboardModal';
+import WordGardenModal from './WordGardenModal';
+import { countDueWords } from '@/data/mufradat';
 import ShopModal from './ShopModal';
 import InventoryModal from './InventoryModal';
 import SettingsModal from './SettingsModal';
 import DialogueSystem from './story/DialogueSystem';
+import TutorialHint from './TutorialHint';
 import HarakatArena from './HarakatArena';
-import { SwordIcon, LockIcon, CheckIcon, CoinIcon, BagIcon, TrophyIcon, SlidersIcon, BookIcon, ScrollIcon, HourglassIcon, MapIcon } from './icons';
+import { SwordIcon, LockIcon, CheckIcon, CoinIcon, BagIcon, TrophyIcon, SlidersIcon, BookIcon, ScrollIcon, HourglassIcon, MapIcon, CardsIcon } from './icons';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 export default function WorldMap() {
-    const { progression, playerStats, regenHp, hasKitab, setLastChallengedChapter, getBossCooldownRemaining } = useGameStore();
+    const { progression, playerStats, hasKitab, setLastChallengedChapter, getBossCooldownRemaining, mufradatProgress } = useGameStore();
+    // Kartu mufradat yang jatuh tempo — badge di tombol Taman Kata
+    const dueMufradatCount = countDueWords(mufradatProgress || {});
     const sound = useSound();
     const router = useRouter();
 
@@ -34,11 +40,6 @@ export default function WorldMap() {
         const timer = setInterval(() => setTick(t => t + 1), 1000);
         return () => clearInterval(timer);
     }, []);
-
-    // Apply time-based HP regeneration when entering Map
-    useEffect(() => {
-        regenHp();
-    }, [regenHp]);
 
     // Auto-scroll to last challenged chapter when returning to map
     useEffect(() => {
@@ -58,6 +59,8 @@ export default function WorldMap() {
     const [isLibraryOpen, setIsLibraryOpen] = useState(false);
     const [isShopOpen, setIsShopOpen] = useState(false);
     const [isInventoryOpen, setIsInventoryOpen] = useState(false);
+    const [isWordGardenOpen, setIsWordGardenOpen] = useState(false);
+    const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     // Grind guidance overlay (shown when a locked chapter is tapped)
     const [showGrind, setShowGrind] = useState(false);
@@ -65,6 +68,26 @@ export default function WorldMap() {
     const [harakatPracticeChapter, setHarakatPracticeChapter] = useState<number | null>(null);
     // Locked-kitab notice (replaces the native alert())
     const [lockedKitabNotice, setLockedKitabNotice] = useState<number | null>(null);
+    // One-time tutorial hint (Tas & Toko) — shown on the map after tut_01
+    // is done, until dismissed. Kept out of the dialogue system on purpose:
+    // Master Kalam must never explain UI buttons.
+    const [showTutorialHint, setShowTutorialHint] = useState(false);
+    useEffect(() => {
+        try {
+            if (progression.completedMissions.includes('tut_01') && !localStorage.getItem('pok_tutorial_hint_seen')) {
+                setShowTutorialHint(true);
+            }
+        } catch {
+            // localStorage unavailable — hint simply never shows
+        }
+    }, [progression.completedMissions]);
+
+    const dismissTutorialHint = () => {
+        try { localStorage.setItem('pok_tutorial_hint_seen', '1'); } catch {
+            // ignore — hint just reappears next visit
+        }
+        setShowTutorialHint(false);
+    };
 
     const handleOpenLibrary = (chapterId: number) => {
         const material = getMaterialByChapter(chapterId);
@@ -134,16 +157,6 @@ export default function WorldMap() {
 
                         {/* Bars Group */}
                         <div className="flex flex-col gap-0.5 sm:gap-1">
-                            {/* HP */}
-                            <div className="flex items-center gap-1 sm:gap-2" title="Health Points">
-                                <span className="text-red-400 text-[10px] sm:text-xs font-bold">HP</span>
-                                <div className="relative w-16 sm:w-24 md:w-32 h-3 sm:h-4 bg-gray-900 rounded-full overflow-hidden border border-gray-700">
-                                    <div className="h-full bg-gradient-to-r from-red-600 to-red-400" style={{ width: `${(playerStats.hp / playerStats.maxHp) * 100}%` }}></div>
-                                    <span className="absolute inset-0 flex items-center justify-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-md leading-none">
-                                        {playerStats.hp} / {playerStats.maxHp}
-                                    </span>
-                                </div>
-                            </div>
                             {/* XP */}
                             {(() => {
                                 const currentLevelXp = getTotalXpForLevel(playerStats.level);
@@ -186,6 +199,23 @@ export default function WorldMap() {
 
                         <div className="h-8 w-px bg-amber-800 mx-1 hidden sm:block"></div>
 
+                        {/* Taman Kata (Mufradat + SRS) */}
+                        <button
+                            onClick={() => {
+                                sound.playClick();
+                                setIsWordGardenOpen(true);
+                            }}
+                            className="relative w-9 h-9 sm:w-10 sm:h-10 bg-green-700 hover:bg-green-600 rounded-full border border-green-500 shadow-md flex items-center justify-center transition-all hover:scale-105 text-green-100"
+                            title="Taman Kata"
+                        >
+                            <CardsIcon className="w-5 h-5" />
+                            {dueMufradatCount > 0 && (
+                                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 bg-red-600 text-white text-[10px] font-bold rounded-full border border-white flex items-center justify-center">
+                                    {dueMufradatCount > 99 ? '99+' : dueMufradatCount}
+                                </span>
+                            )}
+                        </button>
+
                         {/* Inventory */}
                         <button
                             onClick={() => {
@@ -198,14 +228,16 @@ export default function WorldMap() {
                             <BagIcon className="w-5 h-5" />
                         </button>
 
-                        {/* Achievements */}
+                        {/* Leaderboard Pesantren (tombol Trophy).
+                            Achievements tetap bisa dibuka lewat tautan di
+                            dalam modal leaderboard. */}
                         <button
                             onClick={() => {
                                 sound.playClick();
-                                router.push('/achievements');
+                                setIsLeaderboardOpen(true);
                             }}
                             className="w-9 h-9 sm:w-10 sm:h-10 bg-yellow-600 hover:bg-yellow-500 rounded-full border border-yellow-400 shadow-md flex items-center justify-center transition-all hover:scale-105 text-yellow-100"
-                            title="Achievements"
+                            title="Leaderboard Pesantren"
                         >
                             <TrophyIcon className="w-5 h-5" />
                         </button>
@@ -354,6 +386,27 @@ export default function WorldMap() {
                             />
                         ))}
 
+                        {/* Boss Nahwu Dasar (Ch 4-10) */}
+                        {bosses.filter(b => b.phase === 'nahwu' && b.requiredChapterId >= 4 && b.requiredChapterId <= 10).map(boss => {
+                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
+                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
+
+                            // Boss gate: only after the chapter's story mission is done.
+                            // No level bypass — reaching a boss early used to let
+                            // players skip chapters and open stages without a boss win.
+                            return (
+                                <BossNode
+                                    key={boss.id}
+                                    boss={boss}
+                                    // Unlock if: chapter unlocked AND its story mission done
+                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
+                                    isCompleted={progression.completedBattles.includes(boss.id)}
+                                    onSelect={() => sound.playBattleStart()}
+                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
+                                />
+                            )
+                        })}
+
                         {/* GATEKEEPER BOSS */}
                         {bosses.filter(b => b.id === 'boss_nahwu').map(boss => {
                             const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
@@ -393,6 +446,27 @@ export default function WorldMap() {
                                 isRight={idx % 2 === 0}
                             />
                         ))}
+
+                        {/* Boss Nahwu Lanjut (Ch 12-13) */}
+                        {bosses.filter(b => b.phase === 'nahwu' && b.requiredChapterId >= 12 && b.requiredChapterId <= 13).map(boss => {
+                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
+                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
+
+                            // Boss gate: only after the chapter's story mission is done.
+                            // No level bypass — reaching a boss early used to let
+                            // players skip chapters and open stages without a boss win.
+                            return (
+                                <BossNode
+                                    key={boss.id}
+                                    boss={boss}
+                                    // Unlock if: chapter unlocked AND its story mission done
+                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
+                                    isCompleted={progression.completedBattles.includes(boss.id)}
+                                    onSelect={() => sound.playBattleStart()}
+                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
+                                />
+                            )
+                        })}
 
                         {/* FINAL BOSS */}
                         {bosses.filter(b => b.id === 'boss_awamil').map(boss => {
@@ -451,6 +525,12 @@ export default function WorldMap() {
             {/* Inventory Modal */}
             <InventoryModal isOpen={isInventoryOpen} onClose={() => setIsInventoryOpen(false)} />
 
+            {/* Taman Kata (Mufradat + SRS) */}
+            <WordGardenModal isOpen={isWordGardenOpen} onClose={() => setIsWordGardenOpen(false)} />
+
+            {/* Leaderboard Pesantren */}
+            <LeaderboardModal isOpen={isLeaderboardOpen} onClose={() => setIsLeaderboardOpen(false)} />
+
             {/* Settings Modal */}
             <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
 
@@ -475,6 +555,15 @@ export default function WorldMap() {
                         </button>
                     </div>
                 </div>
+            )}
+
+            {/* Tutorial hint (Tas & Toko) — one-time banner on the map, outside dialogue */}
+            {showTutorialHint && (
+                <TutorialHint
+                    onOpenInventory={() => { sound.playClick(); dismissTutorialHint(); setIsInventoryOpen(true); }}
+                    onOpenShop={() => { sound.playClick(); dismissTutorialHint(); setIsShopOpen(true); }}
+                    onDismiss={dismissTutorialHint}
+                />
             )}
 
             {/* Grind guidance (locked chapter tapped) */}

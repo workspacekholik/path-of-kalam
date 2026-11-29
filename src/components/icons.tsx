@@ -176,3 +176,15 @@ export function LightbulbIcon({ className }: IconProps) {
         </Base>
     );
 }
+
+// Kartu bertumpuk — dipakai tombol Taman Kata (flashcard mufradat).
+export function CardsIcon({ className }: IconProps) {
+    return (
+        <Base className={className}>
+            <rect x="3" y="7" width="13" height="14" rx="2" />
+            <path d="M8 7V5a2 2 0 012-2h9a2 2 0 012 2v9a2 2 0 01-2 2h-2" />
+            <path d="M7 12h5" />
+            <path d="M7 16h5" />
+        </Base>
+    );
+}

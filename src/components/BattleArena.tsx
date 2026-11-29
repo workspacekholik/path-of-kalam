@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { useBattle } from '@/hooks/useBattle';
+import { useBattle, PLAYER_MAX_HP } from '@/hooks/useBattle';
 import { useSound } from '@/hooks/useSound';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
@@ -63,7 +63,7 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
     const hasPlayedBattleStart = useRef(false);
     const [confirmSurrender, setConfirmSurrender] = useState(false); // Two-step surrender (no native confirm())
     const prevCombo = useRef(0);
-    const { playerName, playerGender, playerStats, updateStats, unlockAchievement } = useGameStore();
+    const { playerName, playerGender, updateStats, unlockAchievement } = useGameStore();
 
     const avatarPath = playerGender === 'female'
         ? '/characters/player_santriwati.png'
@@ -114,10 +114,9 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                     totalBattlesWon: (useGameStore.getState().stats.totalBattlesWon || 0) + 1
                 });
 
-                // Achievement: Perfect Run (Manshur) — read live HP from store (not stale closure)
-                const liveHp = useGameStore.getState().playerStats.hp;
-                const liveMaxHp = useGameStore.getState().playerStats.maxHp;
-                if (liveHp === liveMaxHp) {
+                // Achievement: Perfect Run (Manshur) — won without taking
+                // any damage in this battle (battle HP starts full).
+                if (playerHp === PLAYER_MAX_HP) {
                     unlockAchievement('ac_jihad_03');
                 }
 
@@ -273,16 +272,16 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                 style={{ paddingTop: 'max(0.5rem, var(--safe-top))' }}>
                 <div className={`max-w-2xl mx-auto rounded-xl p-2 ${theme.header}`}>
                     <div className="flex justify-between items-center gap-3">
-                        {/* Player HP */}
+                        {/* Player HP (battle-local) */}
                         <div className="flex-1">
                             <div className="flex justify-between text-sm sm:text-base font-bold text-green-600 mb-1">
                                 <span className="truncate max-w-[100px] sm:max-w-none text-green-700 dark:text-green-500">{playerName || 'SANTRI'}</span>
-                                <span>{playerHp}/{playerStats.maxHp}</span>
+                                <span>{playerHp}/{PLAYER_MAX_HP}</span>
                             </div>
                             <div className="h-4 bg-gray-200/50 rounded-full overflow-hidden border border-gray-300/50">
                                 <div
-                                    className={`h-full transition-all duration-300 ${playerHp < playerStats.maxHp * 0.3 ? 'bg-red-500 animate-pulse' : 'bg-gradient-to-r from-green-500 to-green-400'}`}
-                                    style={{ width: `${Math.min(100, (playerHp / playerStats.maxHp) * 100)}%` }}
+                                    className={`h-full transition-all duration-300 ${playerHp < PLAYER_MAX_HP * 0.3 ? 'bg-red-500 animate-pulse' : 'bg-gradient-to-r from-green-500 to-green-400'}`}
+                                    style={{ width: `${Math.min(100, (playerHp / PLAYER_MAX_HP) * 100)}%` }}
                                 />
                             </div>
                         </div>
