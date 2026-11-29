@@ -40,8 +40,8 @@ const getGundulOptions = (question: Question): string[] | null => {
 
 /**
  * Returns vocalized (berharakat) Arabic options if all are unique.
- * Used for early chapters (tutorial s.d. Dhamir Valley) so students
- * read with full harakat first. Null → fall back to Latin options.
+ * Used for the shorof phase (tutorial s.d. Tashrif Istilahi) so
+ * students read with full harakat first. Null → fall back to Latin options.
  */
 const getVocalizedOptions = (question: Question): string[] | null => {
     if (!question.optionsAr || question.optionsAr.length === 0) return null;
@@ -197,12 +197,15 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
     };
 
     // ============================================================
-    // HARAKAT LADDER: chapters 0 (tutorial) and 1 (Dhamir Valley)
-    // stay fully vocalized (question + answers berharakat).
-    // From chapter 2 on, questions go gundul (kitab kuning style).
+    // HARAKAT LADDER: Phase 1 shorof — chapters 0 (tutorial),
+    // 1 (Dhamir Valley), 2 (Tashrif Lughawi) and 3 (Tashrif
+    // Istilahi, incl. the shorof boss) stay fully vocalized
+    // (question + answers berharakat). From chapter 4 on — the
+    // nahwu phase (Bab Kalam dst.) — questions go gundul
+    // (kitab kuning style).
     // Display mode: 'vocalized' | 'gundul' | 'latin'
     // ============================================================
-    const isVocalizedChapter = chapterId <= 1;
+    const isVocalizedChapter = chapterId <= 3;
     const vocalizedOptions = useMemo(
         () => currentQuestion ? getVocalizedOptions(currentQuestion) : null,
         [currentQuestion?.id] // eslint-disable-line react-hooks/exhaustive-deps
