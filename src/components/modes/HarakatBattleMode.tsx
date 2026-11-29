@@ -12,14 +12,15 @@
 //       adalah questionAr itu sendiri, apa adanya.
 //     - ch 2-3 ditambah bentuk tashrif berharakat dari mode_tashrif
 //       (correctAnswer tiap item) supaya pool-nya cukup tebal.
-//     Pool diacak dan dibatasi 10 soal per battle.
+//     Set 10 soal per battle dipilih berimbang (pickBalancedSet):
+//     satu targetForm tashrif maksimal 3 soal, minimal 4 bentuk
+//     berbeda — supaya tidak semua keluar bentuk yang sama.
 //  2. Menghitung HP/damage/kombo dari callback onAnswer HarakatArena
 //     dengan rumus yang sama seperti useModeBattle (20 x pengali kombo,
-//     kritikal fahm, salah -15 HP). HarakatArena membiarkan pemain
-//     mengulang sampai benar, jadi satu soal bisa memberi damage
-//     berkali-kali hanya bila dijawab benar berkali-kali — tidak:
-//     jawaban benar pertama tiap soal memberi damage; percobaan salah
-//     mengurangi HP. (onAnswer dipanggil tiap kali jawaban diperiksa.)
+//     kritikal fahm, salah -15 HP). Tiap soal tepat satu percobaan:
+//     salah -> -15 HP sekali, lalu lanjut ke soal berikut (jawaban benar
+//     ditampilkan dulu); benar -> damage sekali. onAnswer dipanggil
+//     tepat sekali per soal.
 //  3. Menentukan menang/kalah: musuh 0 HP -> menang; pemain 0 HP ->
 //     kalah; satu set selesai sementara musuh masih hidup -> kalah
 //     (musuh belum tumbang). Hadiah menang +100 XP +50 gold, sama
@@ -63,10 +64,13 @@ function buildHarakatPool(chapterId: number): Question[] {
     // Soal chapter yang questionAr-nya murni teks Arab: tanpa tanda
     // kutip, tanpa titik dua, tanpa huruf Latin, tanpa kurung — soal
     // isian/latihan terstruktur lain tidak cocok untuk diketik ulang.
+    // Bukan latihan vokal juga: soal makna ("مَعْنَى ...") dan soal yang
+    // terpotong "..." dikeluarkan — jawaban benarnya bukan teks yang
+    // pantas diketik ulang dengan harakat.
     const pure = getQuestionsByChapter(chapterId)
         .filter((q) => {
             const ar = q.questionAr || '';
-            return ar.length > 0 && !/["\:A-Za-z()]/.test(ar);
+            return ar.length > 0 && !/["\:A-Za-z()]/.test(ar) && !ar.includes('مَعْنَى') && !ar.trimEnd().endsWith('...');
         })
         .map((q): Question => ({
             ...q,
@@ -78,24 +82,63 @@ function buildHarakatPool(chapterId: number): Question[] {
         }));
 
     // Ch 2-3: tambah bentuk tashrif berharakat (correctAnswer tiap item).
-    const extra: Question[] = [];
+    // Tiap kandidat ditandai "bentuk"-nya supaya pemilihan set bisa
+    // dibatasi (lihat pickBalancedSet): satu targetForm maksimal 3 soal
+    // per set; soal murni masing-masing bentuknya sendiri (kalimatnya
+    // berbeda-beda) sehingga tidak kena cap.
+    const extra: { form: string; question: Question }[] = [];
     if (chapterId === 2 || chapterId === 3) {
         for (const item of getTashrifChainItems(chapterId)) {
             extra.push({
-                id: `hk_${item.id}`,
-                chapterId,
-                type: 'harakat',
-                difficulty: 'medium',
-                questionAr: item.correctAnswer,
-                questionId: `${item.baseVerb} (${item.meaning}) — bentuk ${item.targetForm}${item.targetDhamir ? ` untuk ${item.targetDhamir}` : ''}`,
-                correctAnswer: item.correctAnswer,
-                explanation: item.explanation,
-                xpReward: MODE_XP_PER_CORRECT,
+                form: `tashrif:${item.targetForm}`,
+                question: {
+                    id: `hk_${item.id}`,
+                    chapterId,
+                    type: 'harakat',
+                    difficulty: 'medium',
+                    questionAr: item.correctAnswer,
+                    questionId: `${item.baseVerb} (${item.meaning}) — bentuk ${item.targetForm}${item.targetDhamir ? ` untuk ${item.targetDhamir}` : ''}`,
+                    correctAnswer: item.correctAnswer,
+                    explanation: item.explanation,
+                    xpReward: MODE_XP_PER_CORRECT,
+                },
             });
         }
     }
 
-    return shuffleArray([...pure, ...extra]).slice(0, HARAKAT_BATTLE_QUESTIONS);
+    return pickBalancedSet(
+        [
+            ...pure.map((q): { form: string; question: Question } => ({ form: `pure:${q.id}`, question: q })),
+            ...extra,
+        ],
+        HARAKAT_BATTLE_QUESTIONS,
+    );
+}
+
+/**
+ * Pilih set soal secara berimbang dari kandidat yang sudah diacak:
+ * satu bentuk (targetForm tashrif) maksimal 3 soal per set — supaya
+ * tidak semua keluar bentuk yang sama (mis. semua isim fa'il).
+ * Soal murni masing-masing kuncinya unik (pure:<id>) sehingga tidak
+ * kena cap. Cap 3 ini sekaligus menjamin minimal 4 bentuk berbeda
+ * dalam set 10 soal: 10 soal tidak mungkin terisi dari 3 bentuk atau
+ * kurang (3+3+3=9 < 10). Bila pool lebih kecil dari jumlah yang
+ * diminta (mis. ch 1 hanya 8 soal), set berisi semua yang ada.
+ */
+function pickBalancedSet(
+    candidates: { form: string; question: Question }[],
+    count: number,
+): Question[] {
+    const picked: Question[] = [];
+    const formCount = new Map<string, number>();
+    for (const candidate of shuffleArray(candidates)) {
+        if (picked.length >= count) break;
+        const used = formCount.get(candidate.form) ?? 0;
+        if (used >= 3) continue;
+        formCount.set(candidate.form, used + 1);
+        picked.push(candidate.question);
+    }
+    return shuffleArray(picked);
 }
 
 export default function HarakatBattleMode({ chapterId, enemyName, onComplete, onChangeMode }: Props) {
@@ -136,9 +179,9 @@ export default function HarakatBattleMode({ chapterId, enemyName, onComplete, on
         setBattleResult('lose');
     };
 
-    // Tiap jawaban yang diperiksa HarakatArena: benar -> damage musuh,
-    // salah -> -15 HP pemain. Dipanggil sekali per percobaan (jawaban
-    // benar mengunci soal itu dan lanjut ke soal berikut).
+    // Tiap soal tepat satu percobaan (HarakatArena tidak lagi mengulang
+    // soal yang salah): benar -> damage musuh, salah -> -15 HP pemain
+    // sekali lalu soal berikutnya. Dipanggil tepat sekali per soal.
     const handleAnswer = (correct: boolean) => {
         if (decidedRef.current) return;
         const store = useGameStore.getState();

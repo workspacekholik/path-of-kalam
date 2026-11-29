@@ -18,7 +18,7 @@ import DialogueSystem from './story/DialogueSystem';
 import TutorialHint from './TutorialHint';
 import HarakatArena from './HarakatArena';
 import { SwordIcon, LockIcon, CheckIcon, CoinIcon, BagIcon, TrophyIcon, SlidersIcon, BookIcon, ScrollIcon, HourglassIcon, MapIcon, CardsIcon } from './icons';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -112,6 +112,33 @@ export default function WorldMap() {
         if (chapter.id === 1) return true;
         // Otherwise must be explicitly unlocked via story/boss progression
         return progression.unlockedChapters.includes(chapter.id);
+    };
+
+    // Boss yang menjaga satu chapter — dirender LANGSUNG SETELAH kartu
+    // chapter-nya (selang-seling: chapter -> boss-nya -> chapter berikut
+    // -> boss-nya...), bukan dikelompokkan di akhir seksi. Gating-nya
+    // identik dengan blok boss lama: chapter harus terbuka DAN misi
+    // ceritanya selesai; tanpa bypass level. Hanya urutan tampil yang
+    // berubah; logika unlock/cooldown tidak disentuh.
+    const renderBossForChapter = (chapterId: number, opts?: { isGatekeeper?: boolean; isFinal?: boolean }) => {
+        const boss = bosses.find(b => b.requiredChapterId === chapterId);
+        if (!boss) return null;
+        const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
+        const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
+
+        return (
+            <BossNode
+                key={boss.id}
+                boss={boss}
+                // Unlock if: chapter unlocked AND its story mission done
+                isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
+                isCompleted={progression.completedBattles.includes(boss.id)}
+                onSelect={() => sound.playBattleStart()}
+                cooldownRemaining={getBossCooldownRemaining(boss.id)}
+                isGatekeeper={opts?.isGatekeeper}
+                isFinal={opts?.isFinal}
+            />
+        );
     };
 
     if (!isMounted) {
@@ -316,44 +343,26 @@ export default function WorldMap() {
 
                     <div className="flex flex-col gap-12 items-center">
                         {chapters.filter(c => c.phase === 'sorof' && c.id !== 0).map((chapter, idx) => (
-                            <MapNode
-                                key={chapter.id}
-                                chapter={chapter}
-                                isUnlocked={isChapterUnlocked(chapter)}
-                                isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
-                                onSelect={() => {
-                                    sound.playClick();
-                                    setLastChallengedChapter(chapter.id);
-                                    router.push(`/battle/${chapter.id}`);
-                                }}
-                                onOpenLibrary={() => handleOpenLibrary(chapter.id)}
-                            hasKitab={hasKitab(chapter.id)}
-                                onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
-                                index={idx}
-                                isRight={idx % 2 === 0}
-                            />
-                        ))}
-
-                        {/* Boss Phase 1 */}
-                        {bosses.filter(b => b.phase === 'sorof' && b.id !== 'doppelganger').map(boss => {
-                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
-                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
-
-                            // Boss gate: only after the chapter's story mission is done.
-                            // No level bypass — reaching a boss early used to let
-                            // players skip chapters and open stages without a boss win.
-                            return (
-                                <BossNode
-                                    key={boss.id}
-                                    boss={boss}
-                                    // Unlock if: chapter unlocked AND its story mission done
-                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
-                                    isCompleted={progression.completedBattles.includes(boss.id)}
-                                    onSelect={() => sound.playBattleStart()}
-                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
+                            <Fragment key={chapter.id}>
+                                <MapNode
+                                    chapter={chapter}
+                                    isUnlocked={isChapterUnlocked(chapter)}
+                                    isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
+                                    onSelect={() => {
+                                        sound.playClick();
+                                        setLastChallengedChapter(chapter.id);
+                                        router.push(`/battle/${chapter.id}`);
+                                    }}
+                                    onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                hasKitab={hasKitab(chapter.id)}
+                                    onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
+                                    index={idx}
+                                    isRight={idx % 2 === 0}
                                 />
-                            )
-                        })}
+                                {/* Boss penjaga chapter ini, langsung setelah kartunya */}
+                                {renderBossForChapter(chapter.id)}
+                            </Fragment>
+                        ))}
                     </div>
                 </div>
 
@@ -367,127 +376,49 @@ export default function WorldMap() {
                     </div>
 
                     <div className="flex flex-col gap-12 items-center">
-                        {/* Basic Nahwu Nodes */}
+                        {/* Basic Nahwu Nodes — boss penjaga tiap chapter
+                            langsung setelah kartunya (ch 11 = gatekeeper) */}
                         {chapters.filter(c => c.phase === 'nahwu' && c.id < 12).map((chapter, idx) => (
-                            <MapNode
-                                key={chapter.id}
-                                chapter={chapter}
-                                isUnlocked={isChapterUnlocked(chapter)}
-                                isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
-                                onSelect={() => {
-                                    sound.playClick();
-                                    router.push(`/battle/${chapter.id}`);
-                                }}
-                                onOpenLibrary={() => handleOpenLibrary(chapter.id)}
-                            hasKitab={hasKitab(chapter.id)}
-                                onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
-                                index={idx}
-                                isRight={idx % 2 === 0}
-                            />
+                            <Fragment key={chapter.id}>
+                                <MapNode
+                                    chapter={chapter}
+                                    isUnlocked={isChapterUnlocked(chapter)}
+                                    isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
+                                    onSelect={() => {
+                                        sound.playClick();
+                                        router.push(`/battle/${chapter.id}`);
+                                    }}
+                                    onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                hasKitab={hasKitab(chapter.id)}
+                                    onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
+                                    index={idx}
+                                    isRight={idx % 2 === 0}
+                                />
+                                {renderBossForChapter(chapter.id, chapter.id === 11 ? { isGatekeeper: true } : undefined)}
+                            </Fragment>
                         ))}
 
-                        {/* Boss Nahwu Dasar (Ch 4-10) */}
-                        {bosses.filter(b => b.phase === 'nahwu' && b.requiredChapterId >= 4 && b.requiredChapterId <= 10).map(boss => {
-                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
-                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
-
-                            // Boss gate: only after the chapter's story mission is done.
-                            // No level bypass — reaching a boss early used to let
-                            // players skip chapters and open stages without a boss win.
-                            return (
-                                <BossNode
-                                    key={boss.id}
-                                    boss={boss}
-                                    // Unlock if: chapter unlocked AND its story mission done
-                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
-                                    isCompleted={progression.completedBattles.includes(boss.id)}
-                                    onSelect={() => sound.playBattleStart()}
-                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
-                                />
-                            )
-                        })}
-
-                        {/* GATEKEEPER BOSS */}
-                        {bosses.filter(b => b.id === 'boss_nahwu').map(boss => {
-                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
-                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
-
-                            // Boss gate: only after the chapter's story mission is done.
-                            // No level bypass — reaching a boss early used to let
-                            // players skip chapters and open stages without a boss win.
-                            return (
-                                <BossNode
-                                    key={boss.id}
-                                    boss={boss}
-                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
-                                    isCompleted={progression.completedBattles.includes(boss.id)}
-                                    onSelect={() => sound.playBattleStart()}
-                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
-                                    isGatekeeper
-                                />
-                            )
-                        })}
-
-                        {/* Advanced Nahwu */}
+                        {/* Advanced Nahwu — boss penjaga tiap chapter
+                            langsung setelah kartunya (ch 14 = final) */}
                         {chapters.filter(c => c.phase === 'nahwu' && c.id >= 12).map((chapter, idx) => (
-                            <MapNode
-                                key={chapter.id}
-                                chapter={chapter}
-                                isUnlocked={isChapterUnlocked(chapter)}
-                                isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
-                                onSelect={() => {
-                                    sound.playClick();
-                                    router.push(`/battle/${chapter.id}`);
-                                }}
-                                onOpenLibrary={() => handleOpenLibrary(chapter.id)}
-                            hasKitab={hasKitab(chapter.id)}
-                                onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
-                                index={idx + 10}
-                                isRight={idx % 2 === 0}
-                            />
+                            <Fragment key={chapter.id}>
+                                <MapNode
+                                    chapter={chapter}
+                                    isUnlocked={isChapterUnlocked(chapter)}
+                                    isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
+                                    onSelect={() => {
+                                        sound.playClick();
+                                        router.push(`/battle/${chapter.id}`);
+                                    }}
+                                    onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                hasKitab={hasKitab(chapter.id)}
+                                    onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
+                                    index={idx + 10}
+                                    isRight={idx % 2 === 0}
+                                />
+                                {renderBossForChapter(chapter.id, chapter.id === 14 ? { isFinal: true } : undefined)}
+                            </Fragment>
                         ))}
-
-                        {/* Boss Nahwu Lanjut (Ch 12-13) */}
-                        {bosses.filter(b => b.phase === 'nahwu' && b.requiredChapterId >= 12 && b.requiredChapterId <= 13).map(boss => {
-                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
-                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
-
-                            // Boss gate: only after the chapter's story mission is done.
-                            // No level bypass — reaching a boss early used to let
-                            // players skip chapters and open stages without a boss win.
-                            return (
-                                <BossNode
-                                    key={boss.id}
-                                    boss={boss}
-                                    // Unlock if: chapter unlocked AND its story mission done
-                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
-                                    isCompleted={progression.completedBattles.includes(boss.id)}
-                                    onSelect={() => sound.playBattleStart()}
-                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
-                                />
-                            )
-                        })}
-
-                        {/* FINAL BOSS */}
-                        {bosses.filter(b => b.id === 'boss_awamil').map(boss => {
-                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
-                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
-
-                            // Boss gate: only after the chapter's story mission is done.
-                            // No level bypass — reaching a boss early used to let
-                            // players skip chapters and open stages without a boss win.
-                            return (
-                                <BossNode
-                                    key={boss.id}
-                                    boss={boss}
-                                    isUnlocked={progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone}
-                                    isCompleted={progression.completedBattles.includes(boss.id)}
-                                    onSelect={() => sound.playBattleStart()}
-                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
-                                    isFinal
-                                />
-                            )
-                        })}
                     </div>
                 </div>
             </div>

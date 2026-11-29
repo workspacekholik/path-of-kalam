@@ -99,11 +99,19 @@ export default function HarakatArena({ chapterId, bossImage, onComplete, questio
         // sound.playWrong();
     };
 
-    const handleRetry = () => {
-        setFeedback('idle');
-        setUserInput('');
-        setShowAnswer(false);
-        inputRef.current?.focus();
+    // Soal yang salah TIDAK diulang: harakat benarnya baru saja
+    // ditampilkan, jadi mengulang hanya menyalin. Lanjut ke soal
+    // berikutnya; di soal terakhir, selesaikan set seperti jalur sukses.
+    const handleNextQuestion = () => {
+        if (currentQuestionIndex < questions.length - 1) {
+            setCurrentQuestionIndex(prev => prev + 1);
+            setUserInput('');
+            setFeedback('idle');
+            setShowAnswer(false);
+            inputRef.current?.focus();
+        } else {
+            handleComplete();
+        }
     };
 
     const handleComplete = () => {
@@ -117,7 +125,7 @@ export default function HarakatArena({ chapterId, bossImage, onComplete, questio
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             if (feedback === 'incorrect') {
-                handleRetry();
+                handleNextQuestion();
             } else {
                 handleSubmit();
             }
@@ -226,10 +234,10 @@ export default function HarakatArena({ chapterId, bossImage, onComplete, questio
                     )}
                     {feedback === 'incorrect' && (
                         <button
-                            onClick={handleRetry}
+                            onClick={handleNextQuestion}
                             className="px-8 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold text-lg transition-colors shadow-lg"
                         >
-                            Coba Lagi
+                            Soal Berikutnya
                         </button>
                     )}
                 </div>
