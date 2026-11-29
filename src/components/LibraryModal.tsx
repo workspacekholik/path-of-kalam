@@ -2,7 +2,7 @@
 
 import { StudyMaterial } from '@/data/materials';
 import { useSound } from '@/hooks/useSound';
-import { BookIcon, LightbulbIcon } from './icons';
+import { BookIcon } from './icons';
 
 interface LibraryModalProps {
     isOpen: boolean;
@@ -21,14 +21,14 @@ export default function LibraryModal({ isOpen, onClose, material, onPracticeHara
 
     const hasHarakatPractice = HARAKAT_PRACTICE_CHAPTERS.includes(material.chapterId);
 
-    // Helper to render text with bold parsing
+    // Helper to render text with bold parsing — plain bold, no highlight,
+    // so the Kitab reads like an ordinary book.
     const renderRichText = (text: string) => {
         if (!text) return null;
         const parts = text.split(/(\*\*.*?\*\*)/g);
         return parts.map((part, i) => {
             if (part.startsWith('**') && part.endsWith('**')) {
-                // Using font-black and a darker color for better visibility
-                return <strong key={i} className="font-extrabold text-amber-950 bg-amber-100/50 px-0.5 rounded">{part.slice(2, -2)}</strong>;
+                return <strong key={i} className="font-extrabold text-amber-950">{part.slice(2, -2)}</strong>;
             }
             return <span key={i}>{part}</span>;
         });
@@ -59,9 +59,8 @@ export default function LibraryModal({ isOpen, onClose, material, onPracticeHara
                     <h3 className="text-3xl font-bold text-amber-900 mb-6 font-sans border-b-2 border-amber-200 pb-3">{material.title}</h3>
 
                     {material.description && (
-                        <p className="text-amber-800 italic mb-8 bg-amber-100 p-4 rounded-lg border-l-4 border-amber-600 flex items-start gap-2">
-                            <LightbulbIcon className="w-5 h-5 mt-0.5 shrink-0 text-amber-600" />
-                            <span>{renderRichText(material.description)}</span>
+                        <p className="text-amber-800 italic mb-8">
+                            {renderRichText(material.description)}
                         </p>
                     )}
 
@@ -92,18 +91,27 @@ export default function LibraryModal({ isOpen, onClose, material, onPracticeHara
                         </div>
                     )}
 
-                    {/* Render List Content with Rich Text Parsing */}
+                    {/* Render List Content as plain book prose: headings,
+                        flowing justified paragraphs, and indented table rows —
+                        no bullet marker on every line. */}
                     {material.type === 'list' && Array.isArray(material.content) && (
-                        <ul className="space-y-4">
-                            {(material.content as string[]).map((item, idx) => (
-                                <li key={idx} className="flex items-start gap-4">
-                                    <span className="text-amber-600 text-xl mt-1 select-none">❧</span>
-                                    <div className="text-gray-800">
-                                        {renderRichText(item)}
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                        <div className="space-y-4">
+                            {(material.content as string[]).map((item, idx) => {
+                                const line = item.trim();
+                                if (line === '') return <div key={idx} className="h-2" />;
+                                // A line that is entirely bold is a section heading.
+                                if (/^\*\*.+\*\*$/.test(line)) {
+                                    return <h4 key={idx} className="text-xl font-bold text-amber-900 mt-6 mb-1 font-sans">{renderRichText(item)}</h4>;
+                                }
+                                // '- ...' or '1. ...' rows are table/list rows:
+                                // indented, tightly spaced, no marker.
+                                if (line.startsWith('- ') || /^\d+\.\s/.test(line)) {
+                                    const text = line.startsWith('- ') ? item.slice(item.indexOf('- ') + 2) : item;
+                                    return <p key={idx} className="text-gray-800 pl-6 -mt-2 leading-relaxed">{renderRichText(text)}</p>;
+                                }
+                                return <p key={idx} className="text-gray-800 leading-relaxed text-justify">{renderRichText(item)}</p>;
+                            })}
+                        </div>
                     )}
 
                     {/* Text Content */}
@@ -114,8 +122,7 @@ export default function LibraryModal({ isOpen, onClose, material, onPracticeHara
                     )}
 
                     {/* Footer Note */}
-                    <div className="mt-12 pt-6 border-t-2 border-amber-200/50 flex flex-col items-center">
-                        <span className="text-2xl text-amber-300 mb-2">❦</span>
+                    <div className="mt-12 pt-6 border-t-2 border-amber-200/50">
                         <p className="text-center text-amber-800/70 text-sm italic font-sans">
                             (Lebih lengkap pelajari di kitab aslinya)
                         </p>
