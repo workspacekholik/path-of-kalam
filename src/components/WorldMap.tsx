@@ -1,0 +1,559 @@
+'use client';
+
+import { useGameStore, getXpForNextLevel, getTotalXpForLevel } from '@/store/gameStore';
+import { useSound } from '@/hooks/useSound';
+import { chapters, Chapter } from '@/data/chapters';
+import { storyMissions } from '@/data/story';
+import { getQuestionCountByChapter } from '@/data/questions';
+import { getMaterialByChapter, StudyMaterial } from '@/data/materials';
+import { bosses, Boss } from '@/data/bosses';
+import LibraryModal from './LibraryModal';
+import ShopModal from './ShopModal';
+import InventoryModal from './InventoryModal';
+import SettingsModal from './SettingsModal';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+
+export default function WorldMap() {
+    const { progression, playerStats, regenHp, hasKitab, setLastChallengedChapter, getBossCooldownRemaining } = useGameStore();
+    const sound = useSound();
+    const router = useRouter();
+
+    // Prevent SSR/client hydration mismatch — store data comes from localStorage
+    // which is not available on the server. Defer full render until client mount.
+    const [isMounted, setIsMounted] = useState(false);
+
+    // Force update for timer countdowns
+    const [, setTick] = useState(0);
+    useEffect(() => {
+        setIsMounted(true);
+        const timer = setInterval(() => setTick(t => t + 1), 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    // Apply time-based HP regeneration when entering Map
+    useEffect(() => {
+        regenHp();
+    }, [regenHp]);
+
+    // Auto-scroll to last challenged chapter when returning to map
+    useEffect(() => {
+        const lastChapter = progression.lastChallengedChapter;
+        if (lastChapter > 0) {
+            const element = document.getElementById(`chapter-${lastChapter}`);
+            if (element) {
+                setTimeout(() => {
+                    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 100);
+            }
+        }
+    }, []); // Run only once on mount
+
+    // Modals State
+    const [selectedMaterial, setSelectedMaterial] = useState<StudyMaterial | null>(null);
+    const [isLibraryOpen, setIsLibraryOpen] = useState(false);
+    const [isShopOpen, setIsShopOpen] = useState(false);
+    const [isInventoryOpen, setIsInventoryOpen] = useState(false);
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+    const handleOpenLibrary = (chapterId: number) => {
+        const material = getMaterialByChapter(chapterId);
+        if (material) {
+            sound.playClick();
+            // Check if player has unlocked this Kitab
+            if (!hasKitab(chapterId)) {
+                // Show hint - Kitab is locked
+                alert(`🔒 Kitab ini terkunci!\n\nPetunjuk: Kitab Chapter ${chapterId} dapat diperoleh dari pertempuran di Chapter ${chapterId - 1} dengan peluang 20%.`);
+                return;
+            }
+            setSelectedMaterial(material);
+            setIsLibraryOpen(true);
+        }
+    };
+
+    const isChapterUnlocked = (chapter: Chapter): boolean => {
+        // Chapter 1 is always accessible (starting point)
+        if (chapter.id === 1) return true;
+        // Otherwise must be explicitly unlocked via story/boss progression
+        return progression.unlockedChapters.includes(chapter.id);
+    };
+
+    if (!isMounted) {
+        return (
+            <div className="min-h-dvh flex items-center justify-center"
+                style={{ background: 'linear-gradient(to bottom, #F5E6C8, #E8D4A8)' }}>
+                <div className="flex flex-col items-center gap-3 animate-pulse">
+                    <span className="text-5xl">🗺️</span>
+                    <p className="text-amber-800 font-bold text-lg">Memuat Peta...</p>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div
+            className="min-h-dvh p-4 pb-safe relative overflow-hidden"
+            style={{
+                background: 'linear-gradient(to bottom, #F5E6C8, #E8D4A8)',
+            }}
+        >
+            {/* Animated Background Elements */}
+            <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0">
+                <div className="absolute top-10 left-10 text-4xl opacity-20 animate-float" style={{ animationDuration: '10s' }}>☁️</div>
+                <div className="absolute top-40 right-10 text-6xl opacity-10 animate-float" style={{ animationDuration: '15s' }}>🕌</div>
+                <div className="absolute bottom-20 left-20 text-5xl opacity-10 animate-float" style={{ animationDuration: '12s' }}>🌴</div>
+                <div className="absolute top-1/2 right-1/4 text-4xl opacity-10 animate-pulse-fast" style={{ animationDuration: '4s' }}>✨</div>
+            </div>
+
+            {/* Premium Fixed Header Bar */}
+            {/* Premium Fixed Header Bar */}
+            <div className="fixed top-0 left-0 w-full z-50 px-4 py-3 pointer-events-none"
+                style={{
+                    paddingTop: 'max(0.75rem, var(--safe-top))',
+                    paddingLeft: 'max(1.5rem, var(--safe-left))',
+                    paddingRight: 'max(1.5rem, var(--safe-right))'
+                }}>
+                <div className="w-full max-w-5xl mx-auto bg-amber-950/90 backdrop-blur-md text-amber-50 rounded-2xl px-3 py-2 shadow-2xl border border-amber-700/50 flex items-center justify-between gap-1 sm:gap-4 pointer-events-auto">
+                    {/* LEFT: Stats & Level */}
+                    <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+                        {/* Level Badge */}
+                        <div className="relative group cursor-help shrink-0">
+                            <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-amber-500 to-amber-700 rounded-lg rotate-45 border border-white shadow-lg flex items-center justify-center z-10">
+                                <span className="-rotate-45 font-bold text-sm sm:text-lg font-outfit text-white">{playerStats.level}</span>
+                            </div>
+                            <div className="absolute -bottom-1 -right-1 text-[6px] sm:text-[8px] font-bold bg-black/80 px-1 rounded text-amber-400 border border-amber-500/50 z-20">LVL</div>
+                        </div>
+
+                        {/* Bars Group */}
+                        <div className="flex flex-col gap-0.5 sm:gap-1">
+                            {/* HP */}
+                            <div className="flex items-center gap-1 sm:gap-2" title="Health Points">
+                                <span className="text-red-400 text-[10px] sm:text-xs font-bold">HP</span>
+                                <div className="relative w-16 sm:w-24 md:w-32 h-3 sm:h-4 bg-gray-900 rounded-full overflow-hidden border border-gray-700">
+                                    <div className="h-full bg-gradient-to-r from-red-600 to-red-400" style={{ width: `${(playerStats.hp / playerStats.maxHp) * 100}%` }}></div>
+                                    <span className="absolute inset-0 flex items-center justify-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-md leading-none">
+                                        {playerStats.hp} / {playerStats.maxHp}
+                                    </span>
+                                </div>
+                            </div>
+                            {/* XP */}
+                            {(() => {
+                                const currentLevelXp = getTotalXpForLevel(playerStats.level);
+                                const nextLevelXp = getXpForNextLevel(playerStats.level);
+                                const xpProgress = playerStats.xp - currentLevelXp;
+                                return (
+                                    <div className="flex items-center gap-1 sm:gap-2" title="Experience Points">
+                                        <span className="text-green-400 text-[10px] sm:text-xs font-bold">XP</span>
+                                        <div className="relative w-16 sm:w-24 md:w-32 h-3 sm:h-4 bg-gray-900 rounded-full overflow-hidden border border-gray-700">
+                                            <div className="h-full bg-gradient-to-r from-green-600 to-green-400" style={{ width: `${(xpProgress / nextLevelXp) * 100}%` }}></div>
+                                            <span className="absolute inset-0 flex items-center justify-center text-[8px] sm:text-[9px] font-bold text-white drop-shadow-md leading-none">
+                                                {xpProgress} / {nextLevelXp}
+                                            </span>
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+                        </div>
+                    </div>
+
+                    {/* CENTER: Title (Desktop Only) */}
+                    <h1 className="hidden md:block text-2xl font-bold font-arabic text-amber-200 drop-shadow-md absolute left-1/2 -translate-x-1/2 pointer-events-none">
+                        خريطة التعلم
+                    </h1>
+
+                    {/* RIGHT: Actions & Currency */}
+                    <div className="flex items-center gap-2 sm:gap-3">
+                        {/* Gold Pill */}
+                        <div
+                            onClick={() => {
+                                sound.playClick();
+                                setIsShopOpen(true);
+                            }}
+                            className="flex items-center gap-1.5 bg-black/40 hover:bg-black/60 px-2 sm:px-3 py-1 rounded-full border border-amber-700/50 transition-colors group cursor-pointer"
+                        >
+                            <span className="text-base sm:text-lg">💰</span>
+                            <span className="font-bold font-outfit text-yellow-500 text-xs sm:text-sm">{playerStats.gold}</span>
+                        </div>
+
+                        <div className="h-8 w-px bg-amber-800 mx-1 hidden sm:block"></div>
+
+                        {/* Inventory */}
+                        <button
+                            onClick={() => {
+                                sound.playClick();
+                                setIsInventoryOpen(true);
+                            }}
+                            className="w-10 h-10 bg-amber-800 hover:bg-amber-700 rounded-full border border-amber-600 shadow-md flex items-center justify-center transition-all hover:scale-105"
+                            title="Inventory"
+                        >
+                            <span className="text-xl">🎒</span>
+                        </button>
+
+                        {/* Achievements */}
+                        <button
+                            onClick={() => {
+                                sound.playClick();
+                                router.push('/achievements');
+                            }}
+                            className="w-10 h-10 bg-yellow-600 hover:bg-yellow-500 rounded-full border border-yellow-400 shadow-md flex items-center justify-center transition-all hover:scale-105"
+                            title="Achievements"
+                        >
+                            <span className="text-xl">🏆</span>
+                        </button>
+
+                        {/* Settings */}
+                        <button
+                            onClick={() => {
+                                sound.playClick();
+                                setIsSettingsOpen(true);
+                            }}
+                            className="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-full border border-gray-500 shadow-md flex items-center justify-center transition-all hover:scale-105"
+                            title="Settings"
+                        >
+                            <span className="text-xl text-gray-300">⚙️</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Adventure Map Container - Added top padding for fixed HUD */}
+            <div className="relative max-w-4xl mx-auto mb-20 animate-slide-up pt-32" style={{ animationDelay: '0.1s' }}>
+
+                {/* SVG Path Layer */}
+                <svg className="absolute top-0 left-0 w-full h-full pointer-events-none z-0" style={{ minHeight: '1500px' }}>
+                    <line x1="50%" y1="100" x2="50%" y2="95%" stroke="#D97706" strokeWidth="4" strokeDasharray="10 10" opacity="0.3" />
+                </svg>
+
+                {/* Phase 0: Tutorial */}
+                <div className="mb-12 relative z-10 flex flex-col items-center gap-12">
+                    {/* Tutorial Node */}
+                    {chapters.filter(c => c.id === 0).map((chapter, idx) => (
+                        <MapNode
+                            key={chapter.id}
+                            chapter={chapter}
+                            isUnlocked={isChapterUnlocked(chapter)}
+                            isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
+                            onSelect={() => {
+                                sound.playClick();
+                                router.push(`/battle/${chapter.id}`);
+                            }}
+                            onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                            index={idx}
+                            isRight={false}
+                        />
+                    ))}
+
+                    {/* Tutorial Boss (Doppelganger) */}
+                    {bosses.filter(b => b.requiredChapterId === 0).map(boss => {
+                        const isTutorialMissionDone = progression.completedMissions.includes('tut_01');
+
+                        return (
+                            <BossNode
+                                key={boss.id}
+                                boss={boss}
+                                // Unlock Boss ONLY if Tutorial Mission is Done AND Tutorial Chapter was accessible
+                                isUnlocked={isTutorialMissionDone && progression.unlockedChapters.includes(0)}
+                                isCompleted={progression.completedBattles.includes(boss.id)}
+                                onSelect={() => sound.playBattleStart()}
+                                cooldownRemaining={getBossCooldownRemaining(boss.id)}
+                            />
+                        )
+                    })}
+                </div>
+
+                {/* Phase 1: Sorof (Morfologi) */}
+                <div className="mb-12 relative z-10">
+                    <div className="flex justify-center mb-8">
+                        <div className="bg-amber-100/90 backdrop-blur-md px-6 py-2 rounded-full border-2 border-amber-300 shadow-lg flex items-center gap-2">
+                            <span className="text-2xl">📜</span>
+                            <h2 className="text-xl font-bold text-amber-900 font-sans">Phase 1: Sorof</h2>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col gap-12 items-center">
+                        {chapters.filter(c => c.phase === 'sorof' && c.id !== 0).map((chapter, idx) => (
+                            <MapNode
+                                key={chapter.id}
+                                chapter={chapter}
+                                isUnlocked={isChapterUnlocked(chapter)}
+                                isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
+                                onSelect={() => {
+                                    sound.playClick();
+                                    setLastChallengedChapter(chapter.id);
+                                    router.push(`/battle/${chapter.id}`);
+                                }}
+                                onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                index={idx}
+                                isRight={idx % 2 === 0}
+                            />
+                        ))}
+
+                        {/* Boss Phase 1 */}
+                        {bosses.filter(b => b.phase === 'sorof' && b.id !== 'doppelganger').map(boss => {
+                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
+                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
+
+                            // Level-based unlock: check if player level meets the required chapter's level requirement
+                            const requiredChapter = chapters.find(c => c.id === boss.requiredChapterId);
+                            const meetsLevelRequirement = requiredChapter ? playerStats.level >= (requiredChapter.requiredLevel || 1) : false;
+
+                            return (
+                                <BossNode
+                                    key={boss.id}
+                                    boss={boss}
+                                    // Unlock if: (chapter unlocked AND mission done) OR (meets level requirement)
+                                    isUnlocked={(progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone) || meetsLevelRequirement}
+                                    isCompleted={progression.completedBattles.includes(boss.id)}
+                                    onSelect={() => sound.playBattleStart()}
+                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
+                                />
+                            )
+                        })}
+                    </div>
+                </div>
+
+                {/* Phase 2: Nahwu (Sintaksis) */}
+                <div className="mb-8 relative z-10">
+                    <div className="flex justify-center mb-8 mt-12">
+                        <div className="bg-amber-100/90 backdrop-blur-md px-6 py-2 rounded-full border-2 border-amber-300 shadow-lg flex items-center gap-2">
+                            <span className="text-2xl">📖</span>
+                            <h2 className="text-xl font-bold text-amber-900 font-sans">Phase 2: Nahwu</h2>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col gap-12 items-center">
+                        {/* Basic Nahwu Nodes */}
+                        {chapters.filter(c => c.phase === 'nahwu' && c.id < 12).map((chapter, idx) => (
+                            <MapNode
+                                key={chapter.id}
+                                chapter={chapter}
+                                isUnlocked={isChapterUnlocked(chapter)}
+                                isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
+                                onSelect={() => {
+                                    sound.playClick();
+                                    router.push(`/battle/${chapter.id}`);
+                                }}
+                                onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                index={idx}
+                                isRight={idx % 2 === 0}
+                            />
+                        ))}
+
+                        {/* GATEKEEPER BOSS */}
+                        {bosses.filter(b => b.id === 'boss_nahwu').map(boss => {
+                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
+                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
+
+                            // Level-based unlock
+                            const requiredChapter = chapters.find(c => c.id === boss.requiredChapterId);
+                            const meetsLevelRequirement = requiredChapter ? playerStats.level >= (requiredChapter.requiredLevel || 1) : false;
+
+                            return (
+                                <BossNode
+                                    key={boss.id}
+                                    boss={boss}
+                                    isUnlocked={(progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone) || meetsLevelRequirement}
+                                    isCompleted={progression.completedBattles.includes(boss.id)}
+                                    onSelect={() => sound.playBattleStart()}
+                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
+                                    isGatekeeper
+                                />
+                            )
+                        })}
+
+                        {/* Advanced Nahwu */}
+                        {chapters.filter(c => c.phase === 'nahwu' && c.id >= 12).map((chapter, idx) => (
+                            <MapNode
+                                key={chapter.id}
+                                chapter={chapter}
+                                isUnlocked={isChapterUnlocked(chapter)}
+                                isCompleted={progression.unlockedChapters.includes(chapter.id + 1)}
+                                onSelect={() => {
+                                    sound.playClick();
+                                    router.push(`/battle/${chapter.id}`);
+                                }}
+                                onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                index={idx + 10}
+                                isRight={idx % 2 === 0}
+                            />
+                        ))}
+
+                        {/* FINAL BOSS */}
+                        {bosses.filter(b => b.id === 'boss_awamil').map(boss => {
+                            const chapterMission = storyMissions.find(m => m.chapterId === boss.requiredChapterId);
+                            const isChapterDone = chapterMission ? progression.completedMissions.includes(chapterMission.id) : false;
+
+                            // Level-based unlock
+                            const requiredChapter = chapters.find(c => c.id === boss.requiredChapterId);
+                            const meetsLevelRequirement = requiredChapter ? playerStats.level >= (requiredChapter.requiredLevel || 1) : false;
+
+                            return (
+                                <BossNode
+                                    key={boss.id}
+                                    boss={boss}
+                                    isUnlocked={(progression.unlockedChapters.includes(boss.requiredChapterId) && isChapterDone) || meetsLevelRequirement}
+                                    isCompleted={progression.completedBattles.includes(boss.id)}
+                                    onSelect={() => sound.playBattleStart()}
+                                    cooldownRemaining={getBossCooldownRemaining(boss.id)}
+                                    isFinal
+                                />
+                            )
+                        })}
+                    </div>
+                </div>
+            </div>
+
+            {/* Back to Home */}
+            <div className="text-center pt-4 relative z-10 animate-slide-up" style={{ animationDelay: '0.3s' }}>
+                <Link
+                    href="/"
+                    onClick={() => sound.playClick()}
+                    className="text-amber-600 hover:text-amber-800 underline font-medium transition-colors"
+                >
+                    ← Kembali ke Menu Utama
+                </Link>
+            </div>
+
+            {/* Library Modal */}
+            {
+                selectedMaterial && (
+                    <LibraryModal
+                        isOpen={isLibraryOpen}
+                        onClose={() => setIsLibraryOpen(false)}
+                        material={selectedMaterial}
+                    />
+                )
+            }
+
+            {/* Shop Modal */}
+            <ShopModal isOpen={isShopOpen} onClose={() => setIsShopOpen(false)} />
+
+            {/* Inventory Modal */}
+            <InventoryModal isOpen={isInventoryOpen} onClose={() => setIsInventoryOpen(false)} />
+
+            {/* Settings Modal */}
+            <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+        </div >
+    );
+}
+
+interface MapNodeProps {
+    chapter: Chapter;
+    isUnlocked: boolean;
+    isCompleted: boolean;
+    onSelect: () => void;
+    onOpenLibrary: () => void;
+    index: number;
+    isRight?: boolean;
+}
+
+function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, index, isRight = false }: MapNodeProps) {
+    const questionCount = getQuestionCountByChapter(chapter.id);
+    const hasMaterial = !!getMaterialByChapter(chapter.id);
+
+    return (
+        <div id={`chapter-${chapter.id}`} className={`relative flex items-center ${isRight ? 'flex-row-reverse' : 'flex-row'} gap-4 w-full md:w-[80%]`}>
+            {/* The Node Dot */}
+            <div className={`relative z-20 w-16 h-16 rounded-full flex items-center justify-center border-4 shadow-xl transition-transform hover:scale-110 cursor-pointer
+                ${isUnlocked ? (isCompleted ? 'bg-green-500 border-white' : 'bg-amber-500 border-white animate-pulse') : 'bg-gray-400 border-gray-600'}
+            `} onClick={isUnlocked ? onSelect : undefined}>
+                <div className="text-2xl">{isCompleted ? '✅' : isUnlocked ? '⚔️' : '🔒'}</div>
+            </div>
+
+            {/* The Card */}
+            <div className={`flex-1 bg-white/90 backdrop-blur-sm rounded-xl p-4 shadow-lg border border-amber-200 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-2xl
+                ${isUnlocked ? 'opacity-100' : 'opacity-60 grayscale'}
+            `}>
+                <div className="flex justify-between items-start mb-2">
+                    <div>
+                        <h3 className="font-bold text-lg text-amber-900 font-sans">{chapter.name}</h3>
+                        <p className="text-xl font-arabic text-amber-700 font-bold" dir="rtl">{chapter.nameAr}</p>
+                    </div>
+                    {isUnlocked && (
+                        <div className="flex gap-1">
+                            <button onClick={onSelect} className="bg-amber-500 text-white p-2 rounded-lg hover:bg-amber-600 shadow-sm" title="Battle">⚔️</button>
+                            {hasMaterial && (
+                                <button onClick={(e) => { e.stopPropagation(); onOpenLibrary(); }} className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 shadow-sm" title="Kitab">📖</button>
+                            )}
+                        </div>
+                    )}
+                </div>
+                <p className="text-sm text-gray-600 mb-2 line-clamp-2">{chapter.description}</p>
+                {isUnlocked ? (
+                    <div className="flex gap-2 text-xs font-medium text-gray-500">
+                        <span className="bg-amber-100 px-2 py-1 rounded">Lv.{chapter.requiredLevel}</span>
+                        <span className="bg-blue-100 px-2 py-1 rounded">{questionCount} Soal</span>
+                    </div>
+                ) : (
+                    <div className="mt-2 p-2 bg-gray-100 rounded-lg border border-gray-300 flex items-center gap-2">
+                        <span className="text-xl">🔒</span>
+                        <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">
+                            Terbuka pada Level {chapter.requiredLevel}
+                        </span>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+interface BossNodeProps {
+    boss: Boss;
+    isUnlocked: boolean;
+    isCompleted: boolean;
+    onSelect: () => void;
+    isGatekeeper?: boolean;
+    isFinal?: boolean;
+    cooldownRemaining?: number;
+}
+
+function BossNode({ boss, isUnlocked, isCompleted, onSelect, isGatekeeper, isFinal, cooldownRemaining }: BossNodeProps) {
+    const isCooldown = (cooldownRemaining || 0) > 0;
+
+    const formatTime = (ms: number) => {
+        const h = Math.floor(ms / 3600000);
+        const m = Math.floor((ms % 3600000) / 60000);
+        const s = Math.floor((ms % 60000) / 1000);
+        return `${h}j ${m}m ${s}d`;
+    };
+
+    return (
+        <div id={`boss-${boss.id}`} className="relative z-20 w-full md:w-[60%] animate-float">
+            <Link href={isUnlocked && !isCooldown ? `/boss/${boss.id}` : '#'} onClick={isUnlocked && !isCooldown ? onSelect : undefined}>
+                <div className={`relative bg-gradient-to-br from-red-900 to-red-800 rounded-2xl p-1 border-4 ${isUnlocked ? 'border-red-500 shadow-[0_0_30px_rgba(220,38,38,0.5)]' : 'border-gray-600 opacity-80 grayscale'} overflow-hidden group ${isCooldown ? 'cursor-not-allowed opacity-90' : ''}`}>
+                    {/* Cooldown Overlay */}
+                    {isCooldown && (
+                        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
+                            <span className="text-3xl mb-2">⏳</span>
+                            <span className="font-bold text-red-500 text-lg">SEDANG REHAT</span>
+                            <span className="font-mono text-2xl font-bold text-white tracking-wider">{formatTime(cooldownRemaining!)}</span>
+                        </div>
+                    )}
+                    <div className="bg-black/40 absolute inset-0 z-0"></div>
+                    <div className="relative z-10 p-6 flex flex-col items-center text-center text-white">
+                        <div className="w-24 h-24 rounded-full border-4 border-red-400 overflow-hidden mb-4 bg-white shadow-lg group-hover:scale-110 transition-transform duration-500">
+                            <img src={boss.image} alt={boss.name} className="w-full h-full object-cover" />
+                        </div>
+                        <h3 className="text-2xl font-bold text-red-100 mb-1 font-sans">{boss.name}</h3>
+                        <p className="text-xl font-arabic text-red-300 mb-3" dir="rtl">{boss.nameAr}</p>
+
+                        {isUnlocked ? (
+                            <div className="flex gap-3 text-sm">
+                                <span className="bg-red-950/50 px-3 py-1 rounded-full border border-red-700">HP {boss.hp}</span>
+                                <span className="bg-yellow-900/50 px-3 py-1 rounded-full border border-yellow-700">Reward: {boss.goldReward}G</span>
+                            </div>
+                        ) : (
+                            <div className="bg-black/50 p-2 rounded-lg border border-gray-600 backdrop-blur-sm">
+                                <p className="text-sm font-bold text-gray-300">🔒 TERKUNCI</p>
+                                <p className="text-xs text-gray-400">Selesaikan Chapter {boss.requiredChapterId}</p>
+                            </div>
+                        )}
+
+                        {isUnlocked && <div className="mt-4 bg-red-600 hover:bg-red-500 text-white px-6 py-2 rounded-lg font-bold shadow-lg transition-transform active:scale-95">BOSS BATTLE</div>}
+                    </div>
+                </div>
+            </Link>
+        </div>
+    );
+}
