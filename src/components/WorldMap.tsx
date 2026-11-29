@@ -81,6 +81,9 @@ export default function WorldMap() {
         }
     };
 
+    // Material of the currently locked kitab (for the notice dialog)
+    const lockedKitabMaterial = lockedKitabNotice !== null ? getMaterialByChapter(lockedKitabNotice) : undefined;
+
     const isChapterUnlocked = (chapter: Chapter): boolean => {
         // Chapter 1 is always accessible (starting point)
         if (chapter.id === 1) return true;
@@ -245,6 +248,7 @@ export default function WorldMap() {
                                 router.push(`/battle/${chapter.id}`);
                             }}
                             onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                            hasKitab={hasKitab(chapter.id)}
                             onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
                             index={idx}
                             isRight={false}
@@ -291,6 +295,7 @@ export default function WorldMap() {
                                     router.push(`/battle/${chapter.id}`);
                                 }}
                                 onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                            hasKitab={hasKitab(chapter.id)}
                                 onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
                                 index={idx}
                                 isRight={idx % 2 === 0}
@@ -342,6 +347,7 @@ export default function WorldMap() {
                                     router.push(`/battle/${chapter.id}`);
                                 }}
                                 onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                            hasKitab={hasKitab(chapter.id)}
                                 onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
                                 index={idx}
                                 isRight={idx % 2 === 0}
@@ -381,6 +387,7 @@ export default function WorldMap() {
                                     router.push(`/battle/${chapter.id}`);
                                 }}
                                 onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                            hasKitab={hasKitab(chapter.id)}
                                 onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
                                 index={idx + 10}
                                 isRight={idx % 2 === 0}
@@ -454,7 +461,11 @@ export default function WorldMap() {
                         <div className="flex justify-center mb-3 text-amber-700"><LockIcon className="w-10 h-10" /></div>
                         <h3 className="text-xl font-bold text-amber-900 mb-2">Kitab Ini Terkunci</h3>
                         <p className="text-sm text-gray-600 mb-4">
-                            Kitab Chapter {lockedKitabNotice} dapat diperoleh dari pertempuran di Chapter {lockedKitabNotice - 1} dengan peluang 20%.
+                            {lockedKitabNotice === 1 ? (
+                                <>{lockedKitabMaterial?.title ?? 'Kitab Dhamir'} adalah hadiah misi tutorial — selesaikan misi di Chapter 0 (Gerbang Hikmah). Kitab ini juga bisa jatuh dari pertempuran di Chapter 0 (peluang 20% tiap kemenangan).</>
+                            ) : (
+                                <>{lockedKitabMaterial?.title ?? `Kitab Chapter ${lockedKitabNotice}`} dapat diperoleh dari pertempuran di Chapter {lockedKitabNotice - 1} — setiap kemenangan punya peluang 20% menjatuhkannya sebagai hadiah. Teruslah bertempur sampai dapat!</>
+                            )}
                         </p>
                         <button
                             onClick={() => setLockedKitabNotice(null)}
@@ -493,9 +504,10 @@ interface MapNodeProps {
     index: number;
     isRight?: boolean;
     onLockedTap?: () => void; // Shown when a locked node is tapped (grind guidance)
+    hasKitab: boolean; // Whether the player already owns this chapter's Kitab
 }
 
-function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, index, isRight = false, onLockedTap }: MapNodeProps) {
+function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, index, isRight = false, onLockedTap, hasKitab }: MapNodeProps) {
     const questionCount = getQuestionCountByChapter(chapter.id);
     const hasMaterial = !!getMaterialByChapter(chapter.id);
 
@@ -519,11 +531,15 @@ function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, in
                         <h3 className="font-bold text-lg text-amber-900 font-sans leading-snug">{chapter.name}</h3>
                         <p className="text-lg sm:text-xl font-arabic text-amber-700 font-bold leading-relaxed" dir="rtl">{chapter.nameAr}</p>
                     </div>
-                    {isUnlocked && (
+                    {(isUnlocked || hasMaterial) && (
                         <div className="flex gap-1 shrink-0">
-                            <button onClick={onSelect} className="bg-amber-500 text-white p-2 rounded-lg hover:bg-amber-600 shadow-sm flex items-center justify-center" title="Battle"><SwordIcon className="w-5 h-5" /></button>
+                            {isUnlocked && (
+                                <button onClick={onSelect} className="bg-amber-500 text-white p-2 rounded-lg hover:bg-amber-600 shadow-sm flex items-center justify-center" title="Battle"><SwordIcon className="w-5 h-5" /></button>
+                            )}
                             {hasMaterial && (
-                                <button onClick={(e) => { e.stopPropagation(); onOpenLibrary(); }} className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 shadow-sm flex items-center justify-center" title="Kitab"><BookIcon className="w-5 h-5" /></button>
+                                <button onClick={(e) => { e.stopPropagation(); onOpenLibrary(); }} className={`${hasKitab ? 'bg-blue-500 hover:bg-blue-600' : 'bg-gray-400 hover:bg-gray-500'} text-white p-2 rounded-lg shadow-sm flex items-center justify-center`} title={hasKitab ? 'Kitab' : 'Kitab Terkunci — ketuk untuk petunjuk'}>
+                                    {hasKitab ? <BookIcon className="w-5 h-5" /> : <LockIcon className="w-5 h-5" />}
+                                </button>
                             )}
                         </div>
                     )}
