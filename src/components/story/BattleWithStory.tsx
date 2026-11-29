@@ -2,39 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { storyMissions, Mission } from '@/data/story';
+import { storyMissions, Mission, GRIND_DIALOGUE_STEP } from '@/data/story';
 import { bosses, getBossById } from '@/data/bosses';
 import DialogueSystem from './DialogueSystem';
 import BattleArena from '@/components/BattleArena';
+import HarakatArena from '@/components/HarakatArena';
+import HarakatBattleArena from '@/components/HarakatBattleArena';
 import { useRouter } from 'next/navigation';
 import { chapters } from '@/data/chapters';
-
-
-// Dynamic Grind Dialogue Step
-const GRIND_DIALOGUE_STEP: any = {
-    id: 'grind_msg',
-    type: 'dialogue',
-    dialogueFrames: [
-        {
-            id: 'g1',
-            speaker: 'Master Kalam',
-            text: 'Kerja bagus! Tapi perjalanan di depan semakin berat.',
-            emotion: 'thinking'
-        },
-        {
-            id: 'g2',
-            speaker: 'Master Kalam',
-            text: 'Levelmu belum cukup untuk Chapter berikutnya. Lataih dirimu dengan mengulang babak sebelumnya!',
-            emotion: 'neutral'
-        },
-        {
-            id: 'g3',
-            speaker: 'System',
-            text: 'Tip: Mainkan ulang Chapter sebelumnya (Arcade Mode) untuk mendapatkan XP.',
-            emotion: 'neutral'
-        }
-    ]
-};
 
 
 interface Props {
@@ -70,19 +45,22 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
         }
 
         const isCompleted = progression.completedMissions.includes(mission.id);
-        if (isCompleted) {
+        // Stay in story view while the grind guidance is showing, even
+        // though the mission was just completed (see saving effect).
+        if (isCompleted && !showGrindMessage) {
             setViewState('complete');
         } else if (viewState === 'loading') {
             // Only transition to active if we are currently loading.
             setViewState('active');
         }
-    }, [mission, progression.completedMissions, viewState]);
+    }, [mission, progression.completedMissions, viewState, showGrindMessage]);
 
     // Navigation Effect for Saving
     useEffect(() => {
         if (viewState === 'saving' && mission) {
             // Simulate saving delay
             const timer = setTimeout(() => {
+                let showGrind = false;
                 try {
                     // 1. Complete Mission
                     completeMission(mission.id);
@@ -129,9 +107,30 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
                         // If there IS a boss, don't unlock - boss completion will do it
                     }
 
+                    // 4. If the next chapter should have unlocked but didn't, the
+                    // player's level is too low (unlockChapter refuses). Show the
+                    // grind guidance instead of silently returning to the map.
+                    const nextChapterId = bossId
+                        ? (getBossById(bossId)?.requiredChapterId ?? chapterId) + 1
+                        : chapterId + 1;
+                    const blockingBoss = bossId
+                        ? undefined
+                        : bosses.find(b => b.requiredChapterId === chapterId);
+                    const shouldHaveUnlocked = !!bossId || !blockingBoss;
+                    const afterProg = useGameStore.getState().progression;
+                    if (shouldHaveUnlocked && !afterProg.unlockedChapters.includes(nextChapterId)) {
+                        showGrind = true;
+                    }
+
                 } catch (e) {
                     console.error("Error saving progress", e);
-                } finally {
+                }
+
+                if (showGrind) {
+                    // Back to story view so the grind dialogue can render
+                    setViewState('active');
+                    setShowGrindMessage(true);
+                } else {
                     // Navigate to map after story completion
                     router.push('/map');
                 }
@@ -172,6 +171,17 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
 
     // Arcade Mode
     if (viewState === 'complete') {
+        // Guardian of Echoes (final boss) is a harakat typing battle:
+        // type the fully vocalized text to defeat him.
+        if (bossId === 'boss_awamil') {
+            return (
+                <HarakatBattleArena
+                    chapterId={15}
+                    enemyName={enemyName}
+                    onComplete={() => router.push('/map')}
+                />
+            );
+        }
         // All chapters including Boss Chapter 15 use BattleArena (Multiple Choice)
         return (
             <BattleArena
@@ -197,12 +207,11 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
             return <DialogueSystem key={currentStep.id} step={currentStep} onComplete={handleStepComplete} />;
         }
 
-        // Harakat steps now use BattleArena (Multiple Choice)
+        // Harakat steps: type the fully vocalized text (practice mode, no HP loss)
         if (currentStep.type === 'harakat') {
             return (
-                <BattleArena
+                <HarakatArena
                     chapterId={chapterId}
-                    enemyName={enemyName}
                     onComplete={(isWin) => {
                         if (isWin) handleStepComplete();
                         else router.push('/map');
@@ -215,6 +224,20 @@ export default function BattleWithStory({ chapterId, enemyName, bossId }: Props)
         if (currentStep.type === 'quiz' || currentStep.type === 'battle' || currentStep.type === 'boss') {
             const isBoss = currentStep.type === 'boss';
             const targetBossId = isBoss ? currentStep.battleEnemyId : bossId; // Use step boss ID or prop
+
+            // Guardian of Echoes (final boss) is a harakat typing battle
+            if (targetBossId === 'boss_awamil') {
+                return (
+                    <HarakatBattleArena
+                        chapterId={15}
+                        enemyName={enemyName}
+                        onComplete={(isWin) => {
+                            if (isWin) handleStepComplete();
+                            else router.push('/map');
+                        }}
+                    />
+                );
+            }
 
             return (
                 <BattleArena

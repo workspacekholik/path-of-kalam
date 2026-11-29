@@ -15,6 +15,7 @@ export interface Boss {
   requiredChapterId: number; // Must complete this chapter to unlock boss
   specialAbility?: string; // Description of special mechanic
   relevantChapters: number[]; // Chapters this boss tests on
+  timeLimitSeconds?: number; // Per-question time limit for this boss (default 25s). Guardian of Echoes has no timer (harakat typing battle).
 }
 
 export const bosses: Boss[] = [
@@ -33,6 +34,7 @@ export const bosses: Boss[] = [
     phase: 'sorof',
     requiredChapterId: 3, // After Tashrif Istilahi
     specialAbility: 'Time Pressure: Waktu menjawab hanya 10 detik!',
+    timeLimitSeconds: 10,
     relevantChapters: [1, 2, 3] // Dhamir, Tashrif Lughawi, Tashrif Istilahi
   },
   {
@@ -50,6 +52,7 @@ export const bosses: Boss[] = [
     phase: 'nahwu',
     requiredChapterId: 11, // After Makhfudzat (Chapter 11) - Gatekeeper to Awamil
     specialAbility: 'Critical Test: Salah 3x langsung kalah.',
+    timeLimitSeconds: 25,
     relevantChapters: [5, 6, 7, 8, 9, 10, 11] // I'rab to Makhfudzat
   },
   {
@@ -85,6 +88,7 @@ export const bosses: Boss[] = [
     goldReward: 100,
     phase: 'sorof',
     requiredChapterId: 0,
+    timeLimitSeconds: 25,
     relevantChapters: [0]
   }
 ];

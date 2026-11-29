@@ -75,7 +75,9 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
         nextQuestion,
         isLoading,
         kitabDropped,
-        timeLeft
+        timeLeft,
+        timeLimit,
+        mistakeCount
     } = useBattle({
         chapterId,
         enemyMaxHp: actualEnemyMaxHp,
@@ -285,9 +287,17 @@ export default function BattleArena({ chapterId, enemyName, onComplete, isBossBa
                             <div className="h-2 bg-gray-900/50 rounded-full overflow-hidden border border-red-900/30">
                                 <div
                                     className={`h-full transition-all duration-1000 ease-linear ${timeLeft <= 5 ? 'bg-red-600 animate-pulse' : 'bg-red-500'}`}
-                                    style={{ width: `${(timeLeft / 25) * 100}%` }}
+                                    style={{ width: `${(timeLeft / timeLimit) * 100}%` }}
                                 />
                             </div>
+                            {/* I'rab Golem: 3 mistakes = defeat */}
+                            {bossId === 'boss_nahwu' && (
+                                <div className="flex justify-center mt-1">
+                                    <span className="text-[11px] font-bold text-red-200 bg-red-950/60 border border-red-800/60 rounded-full px-2 py-0.5">
+                                        Kesalahan: {mistakeCount}/3 — salah 3x langsung kalah
+                                    </span>
+                                </div>
+                            )}
                         </div>
                     </div>
                 )

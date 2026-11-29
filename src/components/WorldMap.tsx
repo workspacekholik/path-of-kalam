@@ -3,7 +3,7 @@
 import { useGameStore, getXpForNextLevel, getTotalXpForLevel } from '@/store/gameStore';
 import { useSound } from '@/hooks/useSound';
 import { chapters, Chapter } from '@/data/chapters';
-import { storyMissions } from '@/data/story';
+import { storyMissions, GRIND_DIALOGUE_STEP } from '@/data/story';
 import { getQuestionCountByChapter } from '@/data/questions';
 import { getMaterialByChapter, StudyMaterial } from '@/data/materials';
 import { bosses, Boss } from '@/data/bosses';
@@ -11,6 +11,8 @@ import LibraryModal from './LibraryModal';
 import ShopModal from './ShopModal';
 import InventoryModal from './InventoryModal';
 import SettingsModal from './SettingsModal';
+import DialogueSystem from './story/DialogueSystem';
+import HarakatArena from './HarakatArena';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -56,6 +58,10 @@ export default function WorldMap() {
     const [isShopOpen, setIsShopOpen] = useState(false);
     const [isInventoryOpen, setIsInventoryOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    // Grind guidance overlay (shown when a locked chapter is tapped)
+    const [showGrind, setShowGrind] = useState(false);
+    // Harakat typing practice overlay (opened from a Kitab, chapters 12-14)
+    const [harakatPracticeChapter, setHarakatPracticeChapter] = useState<number | null>(null);
 
     const handleOpenLibrary = (chapterId: number) => {
         const material = getMaterialByChapter(chapterId);
@@ -239,6 +245,7 @@ export default function WorldMap() {
                                 router.push(`/battle/${chapter.id}`);
                             }}
                             onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                            onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
                             index={idx}
                             isRight={false}
                         />
@@ -284,6 +291,7 @@ export default function WorldMap() {
                                     router.push(`/battle/${chapter.id}`);
                                 }}
                                 onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
                                 index={idx}
                                 isRight={idx % 2 === 0}
                             />
@@ -335,6 +343,7 @@ export default function WorldMap() {
                                     router.push(`/battle/${chapter.id}`);
                                 }}
                                 onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
                                 index={idx}
                                 isRight={idx % 2 === 0}
                             />
@@ -374,6 +383,7 @@ export default function WorldMap() {
                                     router.push(`/battle/${chapter.id}`);
                                 }}
                                 onOpenLibrary={() => handleOpenLibrary(chapter.id)}
+                                onLockedTap={() => { sound.playClick(); setShowGrind(true); }}
                                 index={idx + 10}
                                 isRight={idx % 2 === 0}
                             />
@@ -422,6 +432,11 @@ export default function WorldMap() {
                         isOpen={isLibraryOpen}
                         onClose={() => setIsLibraryOpen(false)}
                         material={selectedMaterial}
+                        onPracticeHarakat={(chapterId) => {
+                            setIsLibraryOpen(false);
+                            setSelectedMaterial(null);
+                            setHarakatPracticeChapter(chapterId);
+                        }}
                     />
                 )
             }
@@ -434,6 +449,21 @@ export default function WorldMap() {
 
             {/* Settings Modal */}
             <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+
+            {/* Grind guidance (locked chapter tapped) */}
+            {showGrind && (
+                <DialogueSystem step={GRIND_DIALOGUE_STEP} onComplete={() => setShowGrind(false)} />
+            )}
+
+            {/* Harakat typing practice (from a Kitab) */}
+            {harakatPracticeChapter !== null && (
+                <div className="fixed inset-0 z-[60]">
+                    <HarakatArena
+                        chapterId={harakatPracticeChapter}
+                        onComplete={() => setHarakatPracticeChapter(null)}
+                    />
+                </div>
+            )}
         </div >
     );
 }
@@ -446,9 +476,10 @@ interface MapNodeProps {
     onOpenLibrary: () => void;
     index: number;
     isRight?: boolean;
+    onLockedTap?: () => void; // Shown when a locked node is tapped (grind guidance)
 }
 
-function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, index, isRight = false }: MapNodeProps) {
+function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, index, isRight = false, onLockedTap }: MapNodeProps) {
     const questionCount = getQuestionCountByChapter(chapter.id);
     const hasMaterial = !!getMaterialByChapter(chapter.id);
 
@@ -457,7 +488,7 @@ function MapNode({ chapter, isUnlocked, isCompleted, onSelect, onOpenLibrary, in
             {/* The Node Dot */}
             <div className={`relative z-20 w-16 h-16 rounded-full flex items-center justify-center border-4 shadow-xl transition-transform hover:scale-110 cursor-pointer
                 ${isUnlocked ? (isCompleted ? 'bg-green-500 border-white' : 'bg-amber-500 border-white animate-pulse') : 'bg-gray-400 border-gray-600'}
-            `} onClick={isUnlocked ? onSelect : undefined}>
+            `} onClick={isUnlocked ? onSelect : onLockedTap}>
                 <div className="text-2xl">{isCompleted ? '✅' : isUnlocked ? '⚔️' : '🔒'}</div>
             </div>
 

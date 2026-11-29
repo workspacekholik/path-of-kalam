@@ -7,12 +7,18 @@ interface LibraryModalProps {
     isOpen: boolean;
     onClose: () => void;
     material: StudyMaterial;
+    onPracticeHarakat?: (chapterId: number) => void; // Opens the harakat typing practice for this chapter
 }
 
-export default function LibraryModal({ isOpen, onClose, material }: LibraryModalProps) {
+// Chapters that have harakat typing questions (50 each)
+const HARAKAT_PRACTICE_CHAPTERS = [12, 13, 14];
+
+export default function LibraryModal({ isOpen, onClose, material, onPracticeHarakat }: LibraryModalProps) {
     const sound = useSound();
 
     if (!isOpen) return null;
+
+    const hasHarakatPractice = HARAKAT_PRACTICE_CHAPTERS.includes(material.chapterId);
 
     // Helper to render text with bold parsing
     const renderRichText = (text: string) => {
@@ -115,7 +121,18 @@ export default function LibraryModal({ isOpen, onClose, material }: LibraryModal
                 </div>
 
                 {/* Footer */}
-                <div className="bg-amber-100 p-4 text-center border-t border-amber-200">
+                <div className="bg-amber-100 p-4 text-center border-t border-amber-200 flex items-center justify-center gap-3">
+                    {hasHarakatPractice && onPracticeHarakat && (
+                        <button
+                            onClick={() => {
+                                sound.playClick();
+                                onPracticeHarakat(material.chapterId);
+                            }}
+                            className="bg-amber-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-amber-700 transition-colors shadow-lg active:scale-95"
+                        >
+                            Latihan Harakat
+                        </button>
+                    )}
                     <button
                         onClick={() => {
                             sound.playClick();

@@ -37,7 +37,7 @@ export const chapters: Chapter[] = [
         description: 'Menkonjugasikan kata kerja berdasarkan subjek (الماضي / المضارع).',
         phase: 'sorof',
         enemies: ['tasrif_slime', 'verb_shifter'],
-        requiredLevel: 3,
+        requiredLevel: 2,
     },
     {
         id: 3,
@@ -46,7 +46,7 @@ export const chapters: Chapter[] = [
         description: 'Mengubah kata dasar menjadi 10+ bentuk standar (الأوزان).',
         phase: 'sorof',
         enemies: ['root_golem', 'wazan_warrior'],
-        requiredLevel: 5,
+        requiredLevel: 3,
     },
 
     // Phase 2: Structure of Speech (Nahwu - Jurumiyah)
@@ -57,7 +57,7 @@ export const chapters: Chapter[] = [
         description: 'Pengenalan jenis kata (الاسم، الفعل، الحرف).',
         phase: 'nahwu',
         enemies: ['kalam_crawler', 'speech_specter'],
-        requiredLevel: 7,
+        requiredLevel: 4,
     },
     {
         id: 5,
@@ -66,7 +66,7 @@ export const chapters: Chapter[] = [
         description: 'Mempelajari 4 jenis perubahan akhir kata (الرفع، النصب، الخفض، الجزم).',
         phase: 'nahwu',
         enemies: ['irab_imp', 'harakat_horror'],
-        requiredLevel: 9,
+        requiredLevel: 5,
     },
     {
         id: 6,
@@ -75,7 +75,7 @@ export const chapters: Chapter[] = [
         description: 'Menguasai Kalimat Nominal (المبتدأ والخبر).',
         phase: 'nahwu',
         enemies: ['mubtada_mimic', 'khobar_knight'],
-        requiredLevel: 11,
+        requiredLevel: 6,
     },
     {
         id: 7,
@@ -84,7 +84,7 @@ export const chapters: Chapter[] = [
         description: 'Menguasai Kalimat Verbal (الفعل والفاعل).',
         phase: 'nahwu',
         enemies: ['fiil_fiend', 'fail_phantom'],
-        requiredLevel: 13,
+        requiredLevel: 7,
     },
     {
         id: 8,
@@ -93,7 +93,7 @@ export const chapters: Chapter[] = [
         description: 'Memahami 3 kondisi kata kerja (الماضي، المضارع، الأمر).',
         phase: 'nahwu',
         enemies: ['madhi_mage', 'mudhari_monster', 'amr_assassin'],
-        requiredLevel: 15,
+        requiredLevel: 8,
     },
     {
         id: 9,
@@ -102,7 +102,7 @@ export const chapters: Chapter[] = [
         description: '7 jabatan kata benda yang dibaca Rafa (المرفوعات).',
         phase: 'nahwu',
         enemies: ['fail_guardian', 'naibul_nightmare'],
-        requiredLevel: 17,
+        requiredLevel: 9,
     },
     {
         id: 10,
@@ -111,7 +111,7 @@ export const chapters: Chapter[] = [
         description: '15 jabatan kata benda yang dibaca Nashab (المنصوبات).',
         phase: 'nahwu',
         enemies: ['mafool_monster', 'hal_hunter'],
-        requiredLevel: 19,
+        requiredLevel: 10,
     },
     {
         id: 11,
@@ -120,7 +120,7 @@ export const chapters: Chapter[] = [
         description: '3 jabatan kata benda yang dibaca Jar (المخفوضات).',
         phase: 'nahwu',
         enemies: ['jar_jinn', 'idhafa_elemental'],
-        requiredLevel: 21,
+        requiredLevel: 11,
     },
     {
         id: 12,
@@ -129,7 +129,7 @@ export const chapters: Chapter[] = [
         description: 'Latihan I\'rab dasar: Jumlah Ismiyah dan Fi\'liyah sederhana.',
         phase: 'nahwu',
         enemies: ['harakat_ghost', 'syakal_slime'],
-        requiredLevel: 23,
+        requiredLevel: 12,
     },
     {
         id: 13,
@@ -138,7 +138,7 @@ export const chapters: Chapter[] = [
         description: 'Kalimat lebih panjang dengan amil, huruf jar, dan struktur kompleks.',
         phase: 'nahwu',
         enemies: ['amil_mage', 'huruf_horror'],
-        requiredLevel: 25,
+        requiredLevel: 13,
     },
     {
         id: 14,
@@ -147,7 +147,7 @@ export const chapters: Chapter[] = [
         description: 'Paragraf pendek dengan beberapa kalimat yang saling terkait.',
         phase: 'nahwu',
         enemies: ['paragraph_phantom', 'irab_overlord'],
-        requiredLevel: 27,
+        requiredLevel: 14,
     },
     // Chapter 15 removed - content moved to Guardian of Echoes boss battle
 ];

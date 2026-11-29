@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Path of Kalam — Game Pembelajaran Shorof & Nahwu
 
-## Getting Started
+Game RPG pembelajaran Bahasa Arab: **Shorof (morfologi)** dan **Nahwu (sintaksis)** berdasarkan **Kitab al-Jurumiyah**. Pemain menjadi *Seeker* yang belajar dari *Master Kalam*, bertarung melawan monster dan boss dengan menjawab soal, membuka kitab, dan naik level.
 
-First, run the development server:
+Dibuat untuk santri dan pembelajar Bahasa Arab — termasuk santri Pondok Pesantren Muhammadiyah Bangsri.
+
+## Isi Game
+
+- **15 chapter** (tutorial + 14 bab): Dhamir, Tashrif, I'rab, Fa'il, Maf'ul, Makhfudzat, 'Awamil, dan seterusnya
+- **870 soal** pilihan ganda + **200 soal latihan harakat** (ketik kalimat berharakat lengkap — salah harakat = salah nahwu)
+- **4 boss**: Al-Wazan (Shorof, timer 10 detik), I'rab Golem (Nahwu, salah 3x langsung kalah), Doppelganger (tutorial), dan **Guardian of Echoes** (final boss — pertarungan ketik harakat)
+- Sistem RPG: XP, level, emas, toko, inventory, kitab, achievement, HP & regen
+- Mode cerita (dialog + misi) dan mode arcade (ulang battle)
+
+## Teknologi
+
+Next.js 16 + React 19 + TypeScript + Tailwind 4 + Zustand + Framer Motion + Capacitor 8 (Android) + PWA.
+
+## Cara Jalan
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # development
+npm run build      # production build (static export ke out/)
+npm run audit      # audit bank soal (cek jumlah pilihan per soal)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Android (Capacitor):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run build
+npx cap sync android
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Struktur
 
-## Learn More
+```
+src/
+  app/            # Halaman: menu, peta, battle, boss, pencapaian
+  components/     # BattleArena, HarakatArena, HarakatBattleArena, WorldMap, ...
+  data/           # Soal (questions_*.ts), chapter, boss, cerita, materi kitab
+  hooks/          # useBattle, useSound
+  store/          # gameStore (Zustand, tersimpan di localStorage)
+public/
+  characters/     # Gambar pemain & Master Kalam
+  monsters/       # Gambar monster & boss
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Catatan
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Latihan suara (voice) belum aktif.** Versi sebelumnya memakai Web Speech API, yang tidak jalan di WebView Android, dan validasinya tidak memeriksa i'rab. Fitur suara akan kembali dengan arsitektur yang benar (forced alignment terhadap teks berharakat) saat sudah siap — bukan tambalan.
+- Audit bank soal: `node audit_questions.js`. 23 soal yang ter-flag memang dirancang begitu (20 soal tutorial 2–3 pilihan, 3 soal kalam 5 pilihan) — bukan bug.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Lisensi
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT

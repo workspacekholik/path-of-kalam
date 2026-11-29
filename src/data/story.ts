@@ -33,6 +33,33 @@ export interface Mission {
     prerequisiteMissionId?: string;
 }
 
+// Shown when the next chapter stays locked because the player's level is
+// too low (unlockChapter refuses). Tells them to grind earlier chapters.
+export const GRIND_DIALOGUE_STEP: StoryStep = {
+    id: 'grind_msg',
+    type: 'dialogue',
+    dialogueFrames: [
+        {
+            id: 'g1',
+            speaker: 'Master Kalam',
+            text: 'Kerja bagus! Tapi perjalanan di depan semakin berat.',
+            emotion: 'thinking'
+        },
+        {
+            id: 'g2',
+            speaker: 'Master Kalam',
+            text: 'Levelmu belum cukup untuk Chapter berikutnya. Latih dirimu dengan mengulang babak sebelumnya!',
+            emotion: 'neutral'
+        },
+        {
+            id: 'g3',
+            speaker: 'System',
+            text: 'Tip: Mainkan ulang Chapter sebelumnya (Arcade Mode) untuk mendapatkan XP.',
+            emotion: 'neutral'
+        }
+    ]
+};
+
 export const storyMissions: Mission[] = [
     // === PHASE 0: TUTORIAL ===
     {

@@ -18,6 +18,8 @@ interface BattleState {
     isLoading: boolean;
     kitabDropped: number | null; // Chapter ID of dropped Kitab, null if none
     timeLeft?: number; // Optional timer for boss battles
+    timeLimit: number; // Per-question time limit for this battle (boss-specific)
+    mistakeCount: number; // Wrong answers this battle (boss_nahwu: 3 mistakes = defeat)
 }
 
 interface UseBattleProps {
@@ -31,6 +33,9 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
     const { playerStats, activeBattle, setActiveBattle, updateActiveBattle, clearActiveBattle, gainXP, gainKitab, setHp, startBossCooldown } = useGameStore();
     const hasInitialized = useRef(false);
 
+    // Per-boss time limit (boss_sorof: 10s, others: 25s, no boss: no timer)
+    const bossTimeLimit = bossId ? (getBossById(bossId)?.timeLimitSeconds ?? 25) : 25;
+
     const [battleState, setBattleState] = useState<BattleState>({
         playerHp: 100,
         enemyHp: enemyMaxHp,
@@ -42,7 +47,9 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
         askedQuestionIds: [],
         isLoading: true,
         kitabDropped: null,
-        timeLeft: bossId ? 25 : undefined,
+        timeLeft: bossId ? bossTimeLimit : undefined,
+        timeLimit: bossTimeLimit,
+        mistakeCount: 0,
     });
 
     // Initialize or Load Battle - run only once after hydration
@@ -84,6 +91,9 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
                     askedQuestionIds: currentActiveBattle.askedQuestionIds,
                     isLoading: false,
                     kitabDropped: null,
+                    timeLeft: bossId ? bossTimeLimit : undefined,
+                    timeLimit: bossTimeLimit,
+                    mistakeCount: currentActiveBattle.mistakeCount || 0,
                 });
 
                 hasInitialized.current = true;
@@ -118,7 +128,9 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
                     askedQuestionIds: question ? [question.id] : [],
                     isLoading: false,
                     kitabDropped: null,
-                    timeLeft: bossId ? 25 : undefined,
+                    timeLeft: bossId ? bossTimeLimit : undefined,
+                    timeLimit: bossTimeLimit,
+                    mistakeCount: 0,
                 };
 
                 setBattleState(newState);
@@ -155,7 +167,8 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
                 currentQuestionId: battleState.currentQuestion.id,
                 askedQuestionIds: battleState.askedQuestionIds,
                 isAnswerRevealed: battleState.isAnswerRevealed,
-                selectedAnswer: battleState.selectedAnswer
+                selectedAnswer: battleState.selectedAnswer,
+                mistakeCount: battleState.mistakeCount
             });
         }
     }, [battleState, updateActiveBattle]);
@@ -170,7 +183,9 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
                 if (prev.timeLeft !== undefined && prev.timeLeft <= 0) {
                     // Time's up! Treat as incorrect answer/timeout
                     const newPlayerHp = Math.max(0, prev.playerHp - 15);
-                    const isDefeat = newPlayerHp <= 0;
+                    const newMistakeCount = prev.mistakeCount + 1;
+                    const isDefeat = newPlayerHp <= 0
+                        || (bossId === 'boss_nahwu' && newMistakeCount >= 3);
 
                     return {
                         ...prev,
@@ -178,10 +193,11 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
                         battleResult: isDefeat ? 'lose' : 'ongoing',
                         isAnswerRevealed: true,
                         selectedAnswer: 'TIMEOUT', // Marker for timeout
+                        mistakeCount: newMistakeCount,
                         timeLeft: 0
                     };
                 }
-                return { ...prev, timeLeft: (prev.timeLeft || 25) - 1 };
+                return { ...prev, timeLeft: (prev.timeLeft ?? bossTimeLimit) - 1 };
             });
         }, 1000);
 
@@ -264,11 +280,16 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
         const isCorrect = answer === battleState.currentQuestion.correctAnswer;
         const damage = calculateDamage(isCorrect, battleState.combo);
 
+        // XP per correct answer (keeps progression moving; win bonus still applies on victory)
+        if (isCorrect) {
+            gainXP(battleState.currentQuestion.xpReward);
+        }
 
         // Calculate new state values first
         const newEnemyHp = Math.max(0, battleState.enemyHp - damage);
         const newPlayerHp = isCorrect ? battleState.playerHp : Math.max(0, battleState.playerHp - 15);
         const newCombo = isCorrect ? battleState.combo + 1 : 0;
+        const newMistakeCount = isCorrect ? battleState.mistakeCount : battleState.mistakeCount + 1;
 
         let result: 'ongoing' | 'win' | 'lose' = 'ongoing';
         let droppedKitab: number | null = null;
@@ -281,6 +302,9 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
                 console.log(`📖 Kitab dropped! Chapter ${droppedKitab}`);
             }
         } else if (newPlayerHp <= 0) {
+            result = 'lose';
+        } else if (bossId === 'boss_nahwu' && newMistakeCount >= 3) {
+            // I'rab Golem special: 3 mistakes = instant defeat
             result = 'lose';
         }
 
@@ -296,9 +320,10 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
             playerHp: newPlayerHp,
             battleResult: result,
             combo: newCombo,
+            mistakeCount: newMistakeCount,
             kitabDropped: droppedKitab,
         }));
-    }, [battleState, calculateDamage, chapterId]);
+    }, [battleState, calculateDamage, chapterId, bossId, gainXP]);
 
     // Next question
     const nextQuestion = useCallback(() => {
@@ -335,7 +360,7 @@ export function useBattle({ chapterId, enemyMaxHp = 100, onBattleEnd, bossId }: 
             askedQuestionIds: question
                 ? [...prev.askedQuestionIds, question.id]
                 : prev.askedQuestionIds,
-            timeLeft: bossId ? 25 : undefined, // Reset timer for next question
+            timeLeft: bossId ? bossTimeLimit : undefined, // Reset timer for next question
         }));
     }, [chapterId, battleState.battleResult, battleState.askedQuestionIds, onBattleEnd, bossId]);
 
